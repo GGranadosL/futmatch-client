@@ -21,6 +21,7 @@ final class MatchDetailViewModelTests: XCTestCase {
         leaveUseCase: MockLeaveMatchUseCase = MockLeaveMatchUseCase(),
         authorizeSensitiveActionUseCase: MockAuthorizeSensitiveActionUseCase = MockAuthorizeSensitiveActionUseCase(),
         pollUseCase: PollPaymentStatusUseCaseProtocol = MockPollPaymentStatusUseCase(),
+        paymentInfoStore: InMemoryPaymentInfoSeenStore = InMemoryPaymentInfoSeenStore(),
         analytics: AnalyticsTracking = NoOpAnalytics(),
         source: AnalyticsJoinSource = .nearby,
         userId: String? = MatchDetailViewModelTests.currentUserId
@@ -37,6 +38,8 @@ final class MatchDetailViewModelTests: XCTestCase {
             fetchPendingPaymentUseCase: fetchPendingPaymentUseCase,
             fetchFieldAttributeCatalogsUseCase: MockFetchFieldAttributeCatalogsUseCase(),
             authorizeSensitiveActionUseCase: authorizeSensitiveActionUseCase,
+            hasSeenPaymentInfoUseCase: HasSeenPaymentInfoUseCase(store: paymentInfoStore),
+            markPaymentInfoSeenUseCase: MarkPaymentInfoSeenUseCase(store: paymentInfoStore),
             currentUserId: { userId },
             analytics: analytics,
             joinSource: source
@@ -145,6 +148,53 @@ final class MatchDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.liveTeamBPlayers?.count, 5, "Team B must be untouched")
         XCTAssertEqual(sut.match.teamAMax, 5, "Capacity is fixed — the live roster must not shrink it")
         XCTAssertEqual(sut.match.teamBMax, 5, "Team B capacity must not move when someone leaves team A")
+    }
+
+    // MARK: - Payment info explainer
+
+    func test_paymentInfo_firstPayment_shouldShow_thenNotAfterMarkedSeen() {
+        let store = InMemoryPaymentInfoSeenStore()
+        let sut = makeSUT(paymentInfoStore: store)
+
+        XCTAssertTrue(sut.shouldShowPaymentInfoBeforePaying)
+
+        sut.markPaymentInfoSeen()
+
+        XCTAssertEqual(store.markSeenCallCount, 1)
+        XCTAssertFalse(sut.shouldShowPaymentInfoBeforePaying)
+    }
+
+    // MARK: - Leaving inside the charge window (no refund)
+
+    private func joinedSUT(startsIn seconds: TimeInterval, captureWindowHours: Int?) async -> MatchDetailViewModel {
+        let joinUseCase = MockJoinMatchUseCase()
+        joinUseCase.result = .success(.stub(reusedExistingPayment: true, existingPaymentStatus: "SUCCEEDED"))
+        let sut = makeSUT(
+            match: .stub(startDate: Date().addingTimeInterval(seconds), captureWindowHours: captureWindowHours),
+            joinUseCase: joinUseCase
+        )
+        await sut.joinMatch(team: "A")
+        return sut
+    }
+
+    func test_leavingForfeitsPayment_joinedInsideBackendWindow_isTrue() async {
+        let sut = await joinedSUT(startsIn: 7 * 3600, captureWindowHours: 8)
+        XCTAssertTrue(sut.leavingForfeitsPayment())
+    }
+
+    func test_leavingForfeitsPayment_joinedOutsideWindow_isFalse() async {
+        let sut = await joinedSUT(startsIn: 9 * 3600, captureWindowHours: 8)
+        XCTAssertFalse(sut.leavingForfeitsPayment())
+    }
+
+    func test_leavingForfeitsPayment_withoutBackendHours_usesFallback() async {
+        let sut = await joinedSUT(startsIn: 7 * 3600, captureWindowHours: nil)
+        XCTAssertFalse(sut.leavingForfeitsPayment(), "7h out is outside the 6h fallback window")
+    }
+
+    func test_leavingForfeitsPayment_unpaidReservation_isFalse() {
+        let sut = makeSUT(match: .stub(startDate: Date().addingTimeInterval(3600), captureWindowHours: 6))
+        XCTAssertFalse(sut.leavingForfeitsPayment())
     }
 
     // MARK: - joinMatch: reused payment

@@ -2704,13 +2704,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You are less than 6 hours from the match."
+            "value" : "You are less than %d hours from the match."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estás a menos de 6 horas del partido."
+            "value" : "Estás a menos de %d horas del partido."
           }
         }
       }
@@ -5434,6 +5434,193 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avisos administrativos pendientes"
+          }
+        }
+      }
+    },
+    "paymentInfo.chargeMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We charge your card %1$d hours before kick-off. For this match: %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacemos el cargo a tu tarjeta %1$d horas antes del partido. Para este partido: %2$@."
+          }
+        }
+      }
+    },
+    "paymentInfo.chargeMessageImmediate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This match starts in less than %d hours, so the charge is made right away when you pay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este partido empieza en menos de %d horas, así que el cargo se hace en cuanto pagas."
+          }
+        }
+      }
+    },
+    "paymentInfo.chargeTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The real charge is %d hours before"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cobro real es %d horas antes"
+          }
+        }
+      }
+    },
+    "paymentInfo.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "paymentInfo.holdMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you pay, we only hold the amount on your card. You are not charged yet, and if you leave in time the hold is released."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al pagar solo retenemos el monto en tu tarjeta. Todavía no se te cobra y, si sales a tiempo, la retención se libera."
+          }
+        }
+      }
+    },
+    "paymentInfo.holdTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We hold your spot"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apartamos tu lugar"
+          }
+        }
+      }
+    },
+    "paymentInfo.infoButton" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When am I charged?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuándo se me cobra?"
+          }
+        }
+      }
+    },
+    "paymentInfo.noRefundMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the last %d hours before the match you can still leave, but your payment is not refunded. You only get your money back if the match is cancelled."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En las últimas %d horas antes del partido aún puedes salirte, pero ya no se te devuelve el pago. Solo se te regresa el dinero si el partido se cancela."
+          }
+        }
+      }
+    },
+    "paymentInfo.noRefundTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After that, no refunds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después ya no hay reembolso"
+          }
+        }
+      }
+    },
+    "paymentInfo.next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        }
+      }
+    },
+    "paymentInfo.understood" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendido"
           }
         }
       }

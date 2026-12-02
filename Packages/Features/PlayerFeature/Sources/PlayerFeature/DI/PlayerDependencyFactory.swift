@@ -21,6 +21,7 @@ public struct PlayerDependencyFactory {
         makeLocationManager: { CoreLocationManager() }
     )
     private static let sharedPaymentSecurityPreferenceStore = UserDefaultsPaymentSecurityPreferenceStore()
+    private static let sharedPaymentInfoSeenStore = UserDefaultsPaymentInfoSeenStore()
     private static let sharedRankingCacheStore = FileRankingCacheStore(directory: FileRankingCacheStore.defaultDirectory())
 
     private let isDemoMode: Bool
@@ -255,6 +256,16 @@ public struct PlayerDependencyFactory {
             preferenceStore: makePaymentSecurityPreferenceStore(),
             confirmIdentityUseCase: makeConfirmLocalIdentityUseCase()
         )
+    }
+
+    // MARK: - Payment Info (capture explainer)
+
+    func makeHasSeenPaymentInfoUseCase() -> HasSeenPaymentInfoUseCaseProtocol {
+        HasSeenPaymentInfoUseCase(store: Self.sharedPaymentInfoSeenStore)
+    }
+
+    func makeMarkPaymentInfoSeenUseCase() -> MarkPaymentInfoSeenUseCaseProtocol {
+        MarkPaymentInfoSeenUseCase(store: Self.sharedPaymentInfoSeenStore)
     }
 
     func makeGetPaymentSecurityEnabledUseCase() -> GetPaymentSecurityEnabledUseCaseProtocol {

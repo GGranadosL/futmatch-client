@@ -137,6 +137,8 @@ struct MatchDetailView: View {
             fetchPendingPaymentUseCase: factory.makeFetchPendingMatchPaymentUseCase(),
             fetchFieldAttributeCatalogsUseCase: factory.makeFetchFieldAttributeCatalogsUseCase(),
             authorizeSensitiveActionUseCase: factory.makeAuthorizeSensitiveActionUseCase(),
+            hasSeenPaymentInfoUseCase: factory.makeHasSeenPaymentInfoUseCase(),
+            markPaymentInfoSeenUseCase: factory.makeMarkPaymentInfoSeenUseCase(),
             analytics: factory.makeAnalytics(),
             joinSource: source
         ))
@@ -156,6 +158,8 @@ struct MatchDetailView: View {
     @State private var showMapPicker = false
     @State private var showLeaveConfirm = false
     @State private var showLeaveNoRefund = false
+    /// Non-nil while the payment-capture explainer is on screen.
+    @State private var paymentInfo: PaymentInfoPresentation?
     @State private var showLeaveSuccess = false
     /// Per-second tick written by `joinWindowTimer` purely to re-render the countdown.
     /// The displayed value reads `joinWindowRemaining` live, so it's always accurate.
@@ -311,7 +315,7 @@ struct MatchDetailView: View {
                     icon: "info.circle.fill",
                     iconColor: FMColors.error,
                     iconBackgroundColor: FMColors.error.opacity(0.15),
-                    title: L10n.MatchDetail.leaveNoRefundTitle,
+                    title: L10n.MatchDetail.leaveNoRefundTitle(viewModel.captureWindow.hours),
                     message: L10n.MatchDetail.leaveNoRefundMessage,
                     primaryButtonTitle: L10n.MatchDetail.leaveNoRefundConfirm,
                     primaryButtonColor: FMColors.error,
@@ -482,6 +486,20 @@ struct MatchDetailView: View {
                 MatchShareButton(message: shareMessage)
                     .padding(.trailing, 16)
                     .padding(.top, 8)
+            }
+        }
+        // Above the floating top bar and its buttons, so the scrim covers the whole
+        // screen (overlays inside `body`'s ZStack sit under them).
+        .overlay {
+            if let paymentInfo {
+                PaymentInfoPopup(
+                    captureWindow: viewModel.captureWindow,
+                    chargeDate: viewModel.chargeDate,
+                    isWindowClosed: viewModel.captureWindow.isClosed(now: Date(), matchStart: match.startDate),
+                    startPage: paymentInfo.startPage,
+                    onClose: { closePaymentInfo(paymentInfo) }
+                )
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .modifier(HideTabBarModifier())
@@ -834,11 +852,18 @@ struct MatchDetailView: View {
                 
                 Spacer()
                 
-                // Price
-                Text(match.price)
-                    .font(FMTypography.labelLarge)
-                    .foregroundColor(FMColors.onSurface)
-                    .bold()
+                // Price (+ when-are-you-charged info while the match is still ahead)
+                HStack(spacing: 0) {
+                    Text(match.price)
+                        .font(FMTypography.labelLarge)
+                        .foregroundColor(FMColors.onSurface)
+                        .bold()
+                    if !isCanceledMatch && !isCompletedMatch {
+                        PaymentInfoButton { showPaymentInfo() }
+                            .padding(.vertical, -12)
+                            .padding(.trailing, -12)
+                    }
+                }
             }
             
             HStack {
@@ -1643,6 +1668,7 @@ struct MatchDetailView: View {
                             .disabled(viewModel.isLeaving)
                         }
                         Spacer()
+                        PaymentInfoButton { showPaymentInfo() }
                         if paymentSheet != nil {
                             Button {
                                 requestPaymentPresentation()
@@ -1857,16 +1883,47 @@ struct MatchDetailView: View {
             requestSignIn()
             return
         }
+        // First payment ever: explain the hold / real charge before Stripe opens.
+        // Closing the explainer (any way) continues to the payment.
+        if viewModel.shouldShowPaymentInfoBeforePaying {
+            showPaymentInfo(continueToPayment: true)
+            return
+        }
+        presentPaymentAfterSecurityGate()
+    }
+
+    private func presentPaymentAfterSecurityGate() {
         Task {
             guard await viewModel.authorizePayment() else { return }
             shouldPresentPayment = true
         }
     }
 
-    private func requestLeave() {
-        let hoursUntilMatch = match.startDate.timeIntervalSince(Date()) / 3600
+    private func showPaymentInfo(
+        startPage: PaymentInfoPopup.Page = .hold,
+        continueToPayment: Bool = false
+    ) {
         withAnimation(.easeInOut(duration: 0.25)) {
-            if hoursUntilMatch < 6 {
+            paymentInfo = PaymentInfoPresentation(startPage: startPage, continueToPayment: continueToPayment)
+        }
+    }
+
+    private func closePaymentInfo(_ presentation: PaymentInfoPresentation) {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            paymentInfo = nil
+        }
+        // Only the automatic, before-paying showing counts as "seen": opening it
+        // from an (i) button must not stop it from appearing on the first payment.
+        if presentation.continueToPayment {
+            viewModel.markPaymentInfoSeen()
+            presentPaymentAfterSecurityGate()
+        }
+    }
+
+    private func requestLeave() {
+        // Paid and inside the charge window: they can leave, but the payment is kept.
+        withAnimation(.easeInOut(duration: 0.25)) {
+            if viewModel.leavingForfeitsPayment() {
                 showLeaveNoRefund = true
             } else {
                 showLeaveConfirm = true
@@ -2026,6 +2083,13 @@ private struct JoinConfirmationOverlay: View {
             .padding(.horizontal, 24)
         }
     }
+}
+
+/// How the payment explainer was opened: where it starts and whether closing
+/// it continues to the Stripe sheet (first payment).
+struct PaymentInfoPresentation: Equatable {
+    let startPage: PaymentInfoPopup.Page
+    let continueToPayment: Bool
 }
 
 #Preview {

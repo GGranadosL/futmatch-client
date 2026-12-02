@@ -83,3 +83,15 @@ final class MockSetPaymentSecurityEnabledUseCase: SetPaymentSecurityEnabledUseCa
         lastValue = enabled
     }
 }
+
+// MARK: - Payment Info Seen
+
+final class InMemoryPaymentInfoSeenStore: PaymentInfoSeenStoring {
+    var hasSeen = false
+    private(set) var markSeenCallCount = 0
+
+    func markSeen() {
+        markSeenCallCount += 1
+        hasSeen = true
+    }
+}

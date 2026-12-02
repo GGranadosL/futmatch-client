@@ -224,6 +224,8 @@ struct MatchDetailItemDTO: Decodable {
     let organizer: MatchOrganizerDTO?
     /// Named WhatsApp guests (authenticated detail only). Absent → none.
     let whatsappGuests: [MatchWhatsAppGuestDTO]?
+    /// Hours before kick-off at which held payments are charged. Absent on older backends.
+    let captureWindowHours: Int?
 
     func toMatchItem() -> MatchItem {
         let guests = (whatsappGuests ?? []).compactMap { $0.toDomain() }
@@ -273,7 +275,8 @@ struct MatchDetailItemDTO: Decodable {
             organizer: organizer?.toDomain(),
             teamAWhatsappGuestCount: guestCountA,
             teamBWhatsappGuestCount: guestCountB,
-            whatsappGuests: guests
+            whatsappGuests: guests,
+            captureWindowHours: captureWindowHours
         )
     }
 }
@@ -525,6 +528,8 @@ struct JoinMatchData: Codable, Equatable {
     let reservationTtlMs: Int
     let reusedExistingPayment: Bool
     let existingPaymentStatus: String?
+    /// Hours before kick-off at which the hold becomes a real charge. Absent on older backends.
+    var captureWindowHours: Int? = nil
 }
 
 struct CancelMatchResponse: Decodable {

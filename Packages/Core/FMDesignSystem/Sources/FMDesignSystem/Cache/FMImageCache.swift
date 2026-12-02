@@ -58,7 +58,7 @@ public final class FMImageCache {
         if let cached = memoryCache.object(forKey: key as NSString) {
             return cached
         }
-        guard let data = await readDisk(for: key), let image = UIImage(data: data) else {
+        guard let image = await readDiskImage(for: key) else {
             return nil
         }
         memoryCache.setObject(image, forKey: key as NSString, cost: cost(of: image))
@@ -125,13 +125,24 @@ public final class FMImageCache {
         return diskDirectory.appendingPathComponent(hex)
     }
 
-    private func readDisk(for key: String) async -> Data? {
+    /// Reads and decodes on the disk queue, so the first render doesn't pay
+    /// for decoding on the main thread.
+    private func readDiskImage(for key: String) async -> UIImage? {
         let url = fileURL(for: key)
         return await withCheckedContinuation { continuation in
             diskQueue.async {
-                continuation.resume(returning: try? Data(contentsOf: url))
+                let image = (try? Data(contentsOf: url)).flatMap(Self.decodedImage(from:))
+                continuation.resume(returning: image)
             }
         }
+    }
+
+    /// Decodes `data` into a bitmap ready to draw. `UIImage(data:)` alone
+    /// defers decoding until the image is first rendered, on the main thread.
+    /// Call it off the main thread.
+    static func decodedImage(from data: Data) -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        return image.preparingForDisplay() ?? image
     }
 
     private func writeDisk(data: Data, for key: String) {

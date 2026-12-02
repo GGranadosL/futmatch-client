@@ -116,6 +116,8 @@ final class MatchDetailViewModel: ObservableObject {
     private let fetchPendingPaymentUseCase: FetchPendingMatchPaymentUseCaseProtocol
     private let fetchFieldAttributeCatalogsUseCase: FetchFieldAttributeCatalogsUseCaseProtocol
     private let authorizeSensitiveActionUseCase: AuthorizeSensitiveActionUseCaseProtocol
+    private let hasSeenPaymentInfoUseCase: HasSeenPaymentInfoUseCaseProtocol
+    private let markPaymentInfoSeenUseCase: MarkPaymentInfoSeenUseCaseProtocol
     /// Resolves the signed-in user's id. Injected so the reservation and payment-recovery
     /// branches are testable without touching the real Keychain.
     private let currentUserId: () -> String?
@@ -135,6 +137,8 @@ final class MatchDetailViewModel: ObservableObject {
         fetchPendingPaymentUseCase: FetchPendingMatchPaymentUseCaseProtocol,
         fetchFieldAttributeCatalogsUseCase: FetchFieldAttributeCatalogsUseCaseProtocol,
         authorizeSensitiveActionUseCase: AuthorizeSensitiveActionUseCaseProtocol,
+        hasSeenPaymentInfoUseCase: HasSeenPaymentInfoUseCaseProtocol,
+        markPaymentInfoSeenUseCase: MarkPaymentInfoSeenUseCaseProtocol,
         currentUserId: @escaping () -> String? = { KeychainManager.shared.userId },
         analytics: AnalyticsTracking = NoOpAnalytics(),
         joinSource: AnalyticsJoinSource = .nearby
@@ -150,6 +154,8 @@ final class MatchDetailViewModel: ObservableObject {
         self.fetchPendingPaymentUseCase = fetchPendingPaymentUseCase
         self.fetchFieldAttributeCatalogsUseCase = fetchFieldAttributeCatalogsUseCase
         self.authorizeSensitiveActionUseCase = authorizeSensitiveActionUseCase
+        self.hasSeenPaymentInfoUseCase = hasSeenPaymentInfoUseCase
+        self.markPaymentInfoSeenUseCase = markPaymentInfoSeenUseCase
         self.currentUserId = currentUserId
         self.analytics = analytics
         self.joinSource = joinSource
@@ -180,6 +186,36 @@ final class MatchDetailViewModel: ObservableObject {
             detailError = error.apiErrorMessage ?? error.localizedDescription
         }
         isLoadingDetail = false
+    }
+
+    // MARK: - Payment Capture Window
+
+    /// When the hold becomes a real charge. The join response is the freshest
+    /// source; the match detail covers users who joined in an earlier session.
+    var captureWindow: PaymentCaptureWindow {
+        PaymentCaptureWindow(hours: joinData?.captureWindowHours ?? match.captureWindowHours)
+    }
+
+    /// The moment the player's card is actually charged for this match.
+    var chargeDate: Date {
+        captureWindow.chargeDate(matchStart: match.startDate)
+    }
+
+    /// A paid (JOINED) player inside the charge window can still leave, but the
+    /// charge is real: the money only comes back if the match is cancelled.
+    /// Unpaid reservations are always released without a charge.
+    func leavingForfeitsPayment(now: Date = Date()) -> Bool {
+        isCurrentUserJoined && captureWindow.isClosed(now: now, matchStart: match.startDate)
+    }
+
+    /// `true` until the player has dismissed the capture explainer once; the
+    /// view shows it before the first payment.
+    var shouldShowPaymentInfoBeforePaying: Bool {
+        !hasSeenPaymentInfoUseCase.execute()
+    }
+
+    func markPaymentInfoSeen() {
+        markPaymentInfoSeenUseCase.execute()
     }
 
     // MARK: - Payment Security Gate

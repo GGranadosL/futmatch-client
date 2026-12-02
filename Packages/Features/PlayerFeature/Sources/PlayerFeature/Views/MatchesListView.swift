@@ -175,6 +175,9 @@ struct MatchItem: Identifiable, Hashable {
     /// Named WhatsApp guests from the authenticated detail (finished matches use
     /// this snapshot; active ones get names from Firestore). Empty elsewhere.
     let whatsappGuests: [MatchWhatsAppGuest]
+    /// Hours before kick-off at which held payments are charged (detail only).
+    /// `nil` elsewhere — use `PaymentCaptureWindow`'s fallback.
+    let captureWindowHours: Int?
 
     init(
         id: String = UUID().uuidString,
@@ -214,7 +217,8 @@ struct MatchItem: Identifiable, Hashable {
         organizer: MatchOrganizer? = nil,
         teamAWhatsappGuestCount: Int = 0,
         teamBWhatsappGuestCount: Int = 0,
-        whatsappGuests: [MatchWhatsAppGuest] = []
+        whatsappGuests: [MatchWhatsAppGuest] = [],
+        captureWindowHours: Int? = nil
     ) {
         self.id = id
         self.venueName = venueName
@@ -254,6 +258,7 @@ struct MatchItem: Identifiable, Hashable {
         self.teamAWhatsappGuestCount = teamAWhatsappGuestCount
         self.teamBWhatsappGuestCount = teamBWhatsappGuestCount
         self.whatsappGuests = whatsappGuests
+        self.captureWindowHours = captureWindowHours
     }
 
     /// Avatars for a team on match cards: app players first, then default
