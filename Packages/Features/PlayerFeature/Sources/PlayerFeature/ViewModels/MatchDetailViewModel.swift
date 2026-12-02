@@ -17,6 +17,9 @@ final class MatchDetailViewModel: ObservableObject {
 
     @Published private(set) var liveTeamAPlayers: [MatchPlayer]?
     @Published private(set) var liveTeamBPlayers: [MatchPlayer]?
+    /// WhatsApp guests from Firestore while the match is active. `nil` until a
+    /// document carrying `whatsappGuests` arrives.
+    @Published private(set) var liveWhatsappGuests: [MatchWhatsAppGuest]?
     /// Non-nil when the current user has an active RESERVED slot — holds the expiry date.
     @Published private(set) var currentUserReservedUntil: Date?
     /// Non-nil when Firestore player stream fails.
@@ -81,6 +84,20 @@ final class MatchDetailViewModel: ObservableObject {
         guard let userId = currentUserId() else { return false }
         let all = (liveTeamAPlayers ?? []) + (liveTeamBPlayers ?? [])
         return all.contains { $0.playerId == userId }
+    }
+
+    /// WhatsApp guests to show in the lineup. Finished matches use the
+    /// authenticated detail snapshot; active ones use Firestore, falling back to
+    /// whatever the detail carried until the first guest-aware document arrives.
+    var whatsappGuests: [MatchWhatsAppGuest] {
+        if match.matchStatus == .completed || match.matchStatus == .canceled {
+            return match.whatsappGuests
+        }
+        return liveWhatsappGuests ?? match.whatsappGuests
+    }
+
+    func whatsappGuests(forTeam team: String) -> [MatchWhatsAppGuest] {
+        whatsappGuests.filter { $0.team == team }
     }
     @Published private(set) var isLeaving = false
     @Published private(set) var leaveError: String?
@@ -440,6 +457,10 @@ final class MatchDetailViewModel: ObservableObject {
                 playersError = nil
                 liveTeamAPlayers = snapshot.teamAPlayers
                 liveTeamBPlayers = snapshot.teamBPlayers
+                // `nil` = document predates guests: keep the last known list.
+                if let guests = snapshot.whatsappGuests {
+                    liveWhatsappGuests = guests
+                }
                 if let userId {
                     currentUserReservedUntil = snapshot.reservationsByPlayerId[userId]
                     // Try local cache first, then recover from backend if missing.

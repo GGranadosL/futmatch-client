@@ -17,7 +17,8 @@ final class MatchPricingViewModel: ObservableObject {
     init(
         estimate: PricingEstimate,
         fieldId: String,
-        fetchCustom: FetchCustomPricingUseCaseProtocol
+        fetchCustom: FetchCustomPricingUseCaseProtocol,
+        preferredPriceInCents: Int? = nil
     ) {
         self.estimate = estimate
         self.fieldId = fieldId
@@ -27,6 +28,37 @@ final class MatchPricingViewModel: ObservableObject {
         // Pre-fill the input with the recommended/selected price (spec: "el input
         // de precio se llena con la opción recomendada").
         self.customPriceText = String(format: "%.0f", Double(estimate.selectedOption.pricePerPlayerInCents) / 100.0)
+
+        if let preferred = preferredPriceInCents, preferred > 0 {
+            applyPreferredPrice(preferred)
+        }
+    }
+
+    /// Selects a saved price against the current rules: an estimate option with
+    /// that exact price, or a custom quote for it. If the quote fails the error
+    /// shows and the price stays editable; viability gates confirmation.
+    private func applyPreferredPrice(_ priceInCents: Int) {
+        customPriceText = priceInCents % 100 == 0
+            ? formatPrice(priceInCents)
+            : String(format: "%.2f", Double(priceInCents) / 100.0)
+        if let existing = estimate.pricingOptions.first(where: { $0.pricePerPlayerInCents == priceInCents }) {
+            selectedOption = existing
+            return
+        }
+        debounceTask = Task {
+            isLoadingCustom = true
+            customError = nil
+            do {
+                selectedOption = try await fetchCustom.execute(
+                    fieldId: fieldId,
+                    maxPlayers: estimate.maxPlayers,
+                    priceInCents: priceInCents
+                )
+            } catch {
+                customError = error.localizedDescription
+            }
+            isLoadingCustom = false
+        }
     }
 
     func selectChip(_ option: PricingOption) {

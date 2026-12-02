@@ -168,6 +168,13 @@ struct MatchItem: Identifiable, Hashable {
     let teamBOccupiedCount: Int?
     /// `nil` for guests, list/Home sources, and backends that don't send it yet.
     let organizer: MatchOrganizer?
+    /// WhatsApp guests per team, already included in `team*OccupiedCount`.
+    /// Drives the default avatars on cards. 0 on older backends and public routes.
+    let teamAWhatsappGuestCount: Int
+    let teamBWhatsappGuestCount: Int
+    /// Named WhatsApp guests from the authenticated detail (finished matches use
+    /// this snapshot; active ones get names from Firestore). Empty elsewhere.
+    let whatsappGuests: [MatchWhatsAppGuest]
 
     init(
         id: String = UUID().uuidString,
@@ -204,7 +211,10 @@ struct MatchItem: Identifiable, Hashable {
         teamVisuals: MatchTeamVisuals? = nil,
         teamAOccupiedCount: Int? = nil,
         teamBOccupiedCount: Int? = nil,
-        organizer: MatchOrganizer? = nil
+        organizer: MatchOrganizer? = nil,
+        teamAWhatsappGuestCount: Int = 0,
+        teamBWhatsappGuestCount: Int = 0,
+        whatsappGuests: [MatchWhatsAppGuest] = []
     ) {
         self.id = id
         self.venueName = venueName
@@ -241,6 +251,18 @@ struct MatchItem: Identifiable, Hashable {
         self.teamAOccupiedCount = teamAOccupiedCount
         self.teamBOccupiedCount = teamBOccupiedCount
         self.organizer = organizer
+        self.teamAWhatsappGuestCount = teamAWhatsappGuestCount
+        self.teamBWhatsappGuestCount = teamBWhatsappGuestCount
+        self.whatsappGuests = whatsappGuests
+    }
+
+    /// Avatars for a team on match cards: app players first, then default
+    /// avatars for WhatsApp guests, up to three.
+    var teamACardAvatarURLs: [String?] {
+        MatchCardAvatars.urls(players: teamAPlayers, guestCount: teamAWhatsappGuestCount)
+    }
+    var teamBCardAvatarURLs: [String?] {
+        MatchCardAvatars.urls(players: teamBPlayers, guestCount: teamBWhatsappGuestCount)
     }
 
     /// Players in each team: the backend count when present, else the roster size.
@@ -533,13 +555,13 @@ struct MatchesListView: View {
             badgeIcon: badge.icon,
             teamA: FMMatchTeam(
                 name: match.teamAName,
-                avatarURLs: match.teamAPlayers.prefix(3).map { $0.avatarUrl },
+                avatarURLs: match.teamACardAvatarURLs,
                 playerCount: match.teamAPlayerCount,
                 colorHex: match.teamAColorHex
             ),
             teamB: FMMatchTeam(
                 name: match.teamBName,
-                avatarURLs: match.teamBPlayers.prefix(3).map { $0.avatarUrl },
+                avatarURLs: match.teamBCardAvatarURLs,
                 playerCount: match.teamBPlayerCount,
                 colorHex: match.teamBColorHex
             ),

@@ -18,7 +18,10 @@ final class AdminMatchDetailViewModelTests: XCTestCase {
             subscribeUseCase: subscribeUseCase,
             cancelUseCase: cancelUseCase,
             fetchPlayersUseCase: fetchPlayersUseCase,
-            rebalanceUseCase: MockRebalanceTeamsUseCase()
+            rebalanceUseCase: MockRebalanceTeamsUseCase(),
+            addGuestUseCase: MockAddWhatsAppGuestUseCase(),
+            removeGuestUseCase: MockRemoveWhatsAppGuestUseCase(),
+            isAdmin: true
         )
     }
 
@@ -27,7 +30,7 @@ final class AdminMatchDetailViewModelTests: XCTestCase {
     func test_subscribeToPlayers_canceledMatch_callsAPIAndPopulatesTeams() async throws {
         let teamA = [AdminMatchPlayer.stub(id: "p1")]
         let fetchPlayersUseCase = MockFetchAdminMatchPlayersUseCase()
-        fetchPlayersUseCase.result = .success((teamA: teamA, teamB: []))
+        fetchPlayersUseCase.result = .success(AdminMatchDetailSnapshot(teamA: teamA, teamB: []))
         let subscribeUseCase = MockSubscribeAdminMatchPlayersUseCase()
         let sut = makeSUT(
             match: .stub(status: .canceled),
@@ -46,7 +49,7 @@ final class AdminMatchDetailViewModelTests: XCTestCase {
     func test_subscribeToPlayers_completedMatch_callsAPIAndPopulatesTeams() async {
         let teamB = [AdminMatchPlayer.stub(id: "p2")]
         let fetchPlayersUseCase = MockFetchAdminMatchPlayersUseCase()
-        fetchPlayersUseCase.result = .success((teamA: [], teamB: teamB))
+        fetchPlayersUseCase.result = .success(AdminMatchDetailSnapshot(teamA: [], teamB: teamB))
         let subscribeUseCase = MockSubscribeAdminMatchPlayersUseCase()
         let sut = makeSUT(
             match: .stub(status: .completed),

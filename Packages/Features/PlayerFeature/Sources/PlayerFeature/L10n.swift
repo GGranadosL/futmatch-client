@@ -274,6 +274,13 @@ public enum L10n {
 
     // MARK: - Match Detail
     public enum MatchDetail {
+        /// Short label for WhatsApp guests saved with the automatic name.
+        public static var guestShortName: String {
+            NSLocalizedString("matchDetail.guestShortName", bundle: .module, comment: "")
+        }
+        public static var whatsappGuest: String {
+            NSLocalizedString("matchDetail.whatsappGuest", bundle: .module, comment: "")
+        }
         public static func organizedBy(_ name: String) -> String {
             String(format: NSLocalizedString("matchDetail.organizedBy", bundle: .module, comment: ""), name)
         }

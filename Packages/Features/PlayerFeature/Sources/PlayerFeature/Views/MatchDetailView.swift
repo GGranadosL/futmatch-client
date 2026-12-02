@@ -914,7 +914,9 @@ struct MatchDetailView: View {
     private var liveSpotsLeft: Int {
         guard let liveA = viewModel.liveTeamAPlayers,
               let liveB = viewModel.liveTeamBPlayers else { return match.spotsLeft }
-        return max(0, (match.teamAMax + match.teamBMax) - (liveA.count + liveB.count))
+        // WhatsApp guests hold real spots too.
+        let occupied = liveA.count + liveB.count + viewModel.whatsappGuests.count
+        return max(0, (match.teamAMax + match.teamBMax) - occupied)
     }
 
     // MARK: - Lineup Section
@@ -930,8 +932,10 @@ struct MatchDetailView: View {
         // left, because the total dropped by 1 and the `/ 2` truncated it.
         // `max(..., count)` guards a degraded MatchItem (e.g. the one built by
         // HomeSuggestedMatchDTO) before loadDetail() brings the real capacity.
-        let maxA = max(match.teamAMax, liveA.count)
-        let maxB = max(match.teamBMax, liveB.count)
+        let guestsA = viewModel.whatsappGuests(forTeam: "A")
+        let guestsB = viewModel.whatsappGuests(forTeam: "B")
+        let maxA = max(match.teamAMax, liveA.count + guestsA.count)
+        let maxB = max(match.teamBMax, liveB.count + guestsB.count)
         return VStack(alignment: .leading, spacing: 16) {
             Text(lineupTitle)
                 .font(FMTypography.titleLarge)
@@ -961,6 +965,7 @@ struct MatchDetailView: View {
                     name: match.teamAName,
                     colorHex: match.teamAColorHex,
                     players: liveA,
+                    guests: guestsA,
                     maxPlayers: maxA,
                     team: .teamA
                 )
@@ -970,6 +975,7 @@ struct MatchDetailView: View {
                     name: match.teamBName,
                     colorHex: match.teamBColorHex,
                     players: liveB,
+                    guests: guestsB,
                     maxPlayers: maxB,
                     team: .teamB
                 )
@@ -1064,8 +1070,9 @@ struct MatchDetailView: View {
 
     // MARK: - Team Lineup Row
     
-    private func teamLineup(name: String, colorHex: String?, players: [MatchPlayer], maxPlayers: Int, team: JoinTeam) -> some View {
-        let emptyCount = max(0, maxPlayers - players.count)
+    private func teamLineup(name: String, colorHex: String?, players: [MatchPlayer], guests: [MatchWhatsAppGuest], maxPlayers: Int, team: JoinTeam) -> some View {
+        let occupied = players.count + guests.count
+        let emptyCount = max(0, maxPlayers - occupied)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 8) {
@@ -1086,7 +1093,7 @@ struct MatchDetailView: View {
 
                 Spacer()
 
-                Text(L10n.MatchDetail.playerCount(players.count, maxPlayers))
+                Text(L10n.MatchDetail.playerCount(occupied, maxPlayers))
                     .font(FMTypography.bodySmall)
                     .foregroundColor(FMColors.onSurfaceVariant)
             }
@@ -1106,6 +1113,11 @@ struct MatchDetailView: View {
                         // Existing players (joined + reserved)
                         ForEach(players) { player in
                             playerSlot(player: player)
+                        }
+
+                        // WhatsApp guests: same slot, no profile navigation.
+                        ForEach(guests) { guest in
+                            guestSlot(guest)
                         }
 
                         // Empty slots to fill remaining capacity
@@ -1359,6 +1371,29 @@ struct MatchDetailView: View {
             guard canOpenProfile else { return }
             selectedPlayerId = player.playerId
         }
+    }
+
+    /// WhatsApp guest slot. Same footprint as `playerSlot` (default avatar,
+    /// flag, one-line name) but not tappable: guests have no profile.
+    private func guestSlot(_ guest: MatchWhatsAppGuest) -> some View {
+        VStack(spacing: 4) {
+            FMAvatar(image: nil, size: 44)
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .bottom) {
+                    if let flag = CountryFlag.emoji(for: MatchWhatsAppGuest.displayCountry) {
+                        flagBadge(flag)
+                    }
+                }
+
+            Text(guest.displayName(shortDefault: L10n.MatchDetail.guestShortName))
+                .font(FMTypography.labelSmall)
+                .foregroundColor(FMColors.onSurface)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .frame(width: 56)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(guest.name), \(L10n.MatchDetail.whatsappGuest)")
     }
 
     /// Flag badge anchored to the bottom of a player's avatar.

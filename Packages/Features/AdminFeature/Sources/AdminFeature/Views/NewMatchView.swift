@@ -63,6 +63,7 @@ struct NewMatchView: View {
                     maxPlayers: maxPlayers,
                     fetchPricingEstimate: viewModel.fetchPricingEstimateUseCase,
                     fetchCustomPricing: viewModel.fetchCustomPricingUseCase,
+                    preferredPriceInCents: viewModel.preferredPriceInCents,
                     isSaving: viewModel.isSaving
                 ) { option in
                     viewModel.selectedPricingOption = option
@@ -86,12 +87,15 @@ struct NewMatchView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                AdminNavTitle(title: L10n.NewMatch.title, subtitle: navSubtitle)
+                AdminNavTitle(
+                    title: viewModel.isReviewingTemplate ? L10n.MatchTemplates.reviewTitle : L10n.NewMatch.title,
+                    subtitle: navSubtitle
+                )
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             FMStickyActionBar(
-                title: "Continuar",
+                title: L10n.NewMatch.continueButton,
                 isLoading: false,
                 isEnabled: viewModel.isValid,
                 action: { showPricingScreen = true }

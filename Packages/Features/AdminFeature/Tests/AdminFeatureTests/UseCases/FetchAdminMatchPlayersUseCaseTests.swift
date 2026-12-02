@@ -7,7 +7,7 @@ final class FetchAdminMatchPlayersUseCaseTests: XCTestCase {
         let repo = MockAdminMatchRepository()
         let teamA = [AdminMatchPlayer.stub(id: "p1", name: "Alice")]
         let teamB = [AdminMatchPlayer.stub(id: "p2", name: "Bob")]
-        repo.fetchMatchPlayersResult = .success((teamA: teamA, teamB: teamB))
+        repo.fetchMatchPlayersResult = .success(AdminMatchDetailSnapshot(teamA: teamA, teamB: teamB))
         let sut = FetchAdminMatchPlayersUseCase(repository: repo)
 
         let result = try await sut.execute(matchId: "m-42")

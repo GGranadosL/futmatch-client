@@ -136,9 +136,8 @@ public struct HomeContainerView: View {
         // photo so the tab icon never jumps in size when the download completes.
         // Keyed by gender: re-renders when the cached profile finishes loading,
         // so a female user gets her avatar instead of the initial male fallback.
-        .task(id: userSession.currentUser?.gender) {
-            let assetName = userSession.currentUser?.gender?.defaultAvatarAssetName ?? "defaultAvatar"
-            if let raw = UIImage(named: assetName) {
+        .task(id: profileDefaultAvatarAssetName) {
+            if let raw = UIImage(named: profileDefaultAvatarAssetName) {
                 defaultProfileTabImage = makeCircularIcon(from: raw, size: 30)
             }
         }
@@ -319,7 +318,7 @@ public struct HomeContainerView: View {
                             .renderingMode(.original)
                     } else {
                         // Fallback before defaultProfileTabImage is ready (first frame only).
-                        Image(userSession.currentUser?.gender?.defaultAvatarAssetName ?? "defaultAvatar", bundle: .main)
+                        Image(profileDefaultAvatarAssetName, bundle: .main)
                             .resizable()
                             .scaledToFit()
                             .frame(width: 30, height: 30)
@@ -378,11 +377,11 @@ public struct HomeContainerView: View {
         }
         .overlay(alignment: .bottom) {
             if !isShowingDetail {
-                let profileImageUrl = homeViewModel.profileImageUrl ?? userSession.currentUser?.profilePicURL?.absoluteString
+                let profileImageUrl = effectiveProfileImageUrl
                 FMTabBar(
                     selectedTab: $selectedTab,
                     profileImageUrl: profileImageUrl,
-                    profileDefaultImageName: userSession.currentUser?.gender?.defaultAvatarAssetName
+                    profileDefaultImageName: profileDefaultAvatarAssetName
                 )
                 .id(profileImageUrl)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -448,9 +447,18 @@ public struct HomeContainerView: View {
     /// Single source of truth for the user's profile picture URL.
     /// Prefers the freshly loaded `HomeViewModel` value, falling back to the
     /// cached `UserSession` value.
+    /// Nil when signed out: logout keeps this view alive in guest mode, and with
+    /// it `HomeViewModel`, so without the gate the last user's photo stays on the tab.
     private var effectiveProfileImageUrl: String? {
-        homeViewModel.profileImageUrl
+        guard isAuthenticated else { return nil }
+        return homeViewModel.profileImageUrl
             ?? userSession.currentUser?.profilePicURL?.absoluteString
+    }
+
+    /// The gendered default avatar belongs to the signed-in user; a guest gets the generic one.
+    private var profileDefaultAvatarAssetName: String {
+        guard isAuthenticated else { return "defaultAvatar" }
+        return userSession.currentUser?.gender?.defaultAvatarAssetName ?? "defaultAvatar"
     }
 
     /// Downloads the user's profile photo and stores it as a circular UIImage

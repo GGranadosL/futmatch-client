@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// Card for a suggested game in horizontal scroll
-/// Shows field image, venue name badge, price, and time range
+/// Shows field image, venue name badge, price, day and time range
 public struct FMGameCard: View {
     let venueName: String
     let price: String
     let timeRange: String
+    var dateLabel: String?
     var fieldImageUrl: String?
     var fieldImage: Image?
     var onTap: (() -> Void)?
@@ -14,6 +15,7 @@ public struct FMGameCard: View {
         venueName: String,
         price: String,
         timeRange: String,
+        dateLabel: String? = nil,
         fieldImageUrl: String? = nil,
         fieldImage: Image? = nil,
         onTap: (() -> Void)? = nil
@@ -21,6 +23,7 @@ public struct FMGameCard: View {
         self.venueName = venueName
         self.price = price
         self.timeRange = timeRange
+        self.dateLabel = dateLabel
         self.fieldImageUrl = fieldImageUrl
         self.fieldImage = fieldImage
         self.onTap = onTap
@@ -53,10 +56,20 @@ public struct FMGameCard: View {
                     .font(FMTypography.labelLarge)
                     .foregroundColor(FMColors.primary)
 
-                // Time range
-                Text(timeRange)
-                    .font(FMTypography.bodySmall)
-                    .foregroundColor(FMColors.onSurfaceVariant)
+                VStack(alignment: .leading, spacing: 2) {
+                    // Day
+                    if let dateLabel {
+                        Text(dateLabel)
+                            .font(FMTypography.labelMedium)
+                            .foregroundColor(FMColors.onSurface)
+                            .lineLimit(1)
+                    }
+
+                    // Time range
+                    Text(timeRange)
+                        .font(FMTypography.bodySmall)
+                        .foregroundColor(FMColors.onSurfaceVariant)
+                }
             }
             .frame(width: 160)
         }
@@ -99,7 +112,8 @@ public struct FMGameCard: View {
         FMGameCard(
             venueName: "Roma 28",
             price: "$150.00 MXN",
-            timeRange: "19:50 PM - 21:00 PM"
+            timeRange: "19:50 PM - 21:00 PM",
+            dateLabel: "Jue, 27 Nov"
         )
 
         FMGameCard(

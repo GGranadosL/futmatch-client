@@ -81,7 +81,9 @@ struct MatchListItemV2DTO: Decodable {
             longitude: location?.longitude,
             teamVisuals: teamVisuals?.toDomain(),
             teamAOccupiedCount: teams.teamA.playerCount,
-            teamBOccupiedCount: teams.teamB.playerCount
+            teamBOccupiedCount: teams.teamB.playerCount,
+            teamAWhatsappGuestCount: teams.teamA.whatsappGuestCount,
+            teamBWhatsappGuestCount: teams.teamB.whatsappGuestCount
         )
     }
 }
@@ -173,7 +175,9 @@ struct MatchListItemDTO: Decodable {
             longitude: location?.longitude,
             teamVisuals: teamVisuals?.toDomain(),
             teamAOccupiedCount: teams.teamA.playerCount,
-            teamBOccupiedCount: teams.teamB.playerCount
+            teamBOccupiedCount: teams.teamB.playerCount,
+            teamAWhatsappGuestCount: teams.teamA.whatsappGuestCount,
+            teamBWhatsappGuestCount: teams.teamB.whatsappGuestCount
         )
     }
 }
@@ -218,8 +222,14 @@ struct MatchDetailItemDTO: Decodable {
     let teamVisuals: MatchTeamVisualsDTO?
     /// Absent on guest responses and on backends older than the organizer field.
     let organizer: MatchOrganizerDTO?
+    /// Named WhatsApp guests (authenticated detail only). Absent → none.
+    let whatsappGuests: [MatchWhatsAppGuestDTO]?
 
     func toMatchItem() -> MatchItem {
+        let guests = (whatsappGuests ?? []).compactMap { $0.toDomain() }
+        // Older details send names but not the per-team count: derive it.
+        let guestCountA = max(teams.teamA.whatsappGuestCount, guests.filter { $0.team == "A" }.count)
+        let guestCountB = max(teams.teamB.whatsappGuestCount, guests.filter { $0.team == "B" }.count)
         let (start, end) = MatchFormatters.dates(startMs: startTime, endMs: endTime)
         let totalPlayers = teams.teamA.players.count + teams.teamB.players.count
         // Prefer the fixed `maxPlayers` capacity; the `availableSpots + players`
@@ -260,7 +270,10 @@ struct MatchDetailItemDTO: Decodable {
             teamVisuals: teamVisuals?.toDomain(),
             teamAOccupiedCount: teams.teamA.playerCount,
             teamBOccupiedCount: teams.teamB.playerCount,
-            organizer: organizer?.toDomain()
+            organizer: organizer?.toDomain(),
+            teamAWhatsappGuestCount: guestCountA,
+            teamBWhatsappGuestCount: guestCountB,
+            whatsappGuests: guests
         )
     }
 }
@@ -343,8 +356,41 @@ struct MatchTeamsDTO: Decodable {
 }
 
 struct MatchTeamDTO: Decodable {
+    /// Occupied spots, WhatsApp guests included.
     let playerCount: Int
     let players: [MatchPlayerDTO]
+    /// Absent on older backends → 0.
+    let whatsappGuestCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case playerCount, players, whatsappGuestCount
+    }
+
+    init(playerCount: Int, players: [MatchPlayerDTO], whatsappGuestCount: Int = 0) {
+        self.playerCount = playerCount
+        self.players = players
+        self.whatsappGuestCount = whatsappGuestCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        playerCount = try container.decode(Int.self, forKey: .playerCount)
+        players = try container.decode([MatchPlayerDTO].self, forKey: .players)
+        whatsappGuestCount = try container.decodeIfPresent(Int.self, forKey: .whatsappGuestCount) ?? 0
+    }
+}
+
+/// Named WhatsApp guest in the authenticated detail (`whatsappGuests`).
+struct MatchWhatsAppGuestDTO: Decodable {
+    let id: String
+    let name: String?
+    let team: String
+
+    func toDomain() -> MatchWhatsAppGuest? {
+        let normalizedTeam = team.uppercased()
+        guard !id.isEmpty, normalizedTeam == "A" || normalizedTeam == "B" else { return nil }
+        return MatchWhatsAppGuest(id: id, name: name ?? "", team: normalizedTeam)
+    }
 }
 
 struct MatchPlayerDTO: Decodable {

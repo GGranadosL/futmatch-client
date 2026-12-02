@@ -66,6 +66,10 @@ struct AdminMatchDetailView: View {
     @State private var showCancelSuccessToast = false
     @State private var showCompleteSuccessToast = false
     @State private var highlightedDropId: String? = nil
+    @State private var guestSuccessMessage = ""
+    @State private var showGuestSuccessToast = false
+    @State private var guestRemoveErrorMessage = ""
+    @State private var showGuestRemoveErrorToast = false
 
     @Environment(\.managedObjectContext) private var context
     private let factory: AdminDependencyFactory
@@ -196,6 +200,33 @@ struct AdminMatchDetailView: View {
             )
             .interactiveDismissDisabled(viewModel.isCanceling)
         }
+        .sheet(isPresented: guestSheetBinding) {
+            AddWhatsAppGuestSheet(
+                teamName: teamName(for: viewModel.guestSheetTeam ?? "A"),
+                teamColorHex: teamColorHex(for: viewModel.guestSheetTeam ?? "A"),
+                name: Binding(get: { viewModel.guestName }, set: { viewModel.updateGuestName($0) }),
+                isLoading: viewModel.isGuestActionLoading,
+                errorMessage: viewModel.addGuestError,
+                onConfirm: { Task { await viewModel.addGuest() } },
+                onCancel: { viewModel.dismissAddGuest() }
+            )
+        }
+        .onChange(of: viewModel.guestChangeSuccess) { change in
+            guard let change else { return }
+            switch change {
+            case .added: guestSuccessMessage = L10n.AdminMatchDetail.guestAdded
+            case .removed: guestSuccessMessage = L10n.AdminMatchDetail.guestRemoved
+            }
+            showGuestSuccessToast = true
+        }
+        .onChange(of: viewModel.removeGuestError) { error in
+            guard let error else { return }
+            guestRemoveErrorMessage = error
+            showGuestRemoveErrorToast = true
+            viewModel.clearRemoveGuestError()
+        }
+        .fmToast(guestSuccessMessage, isPresented: $showGuestSuccessToast, style: .success)
+        .fmToast(guestRemoveErrorMessage, isPresented: $showGuestRemoveErrorToast, style: .error)
         .alert(
             L10n.AdminMatchDetail.rebalanceError,
             isPresented: Binding(get: { viewModel.rebalanceError != nil }, set: { _ in viewModel.clearRebalanceError() })
@@ -353,13 +384,26 @@ struct AdminMatchDetailView: View {
         .padding(.top, 16)
     }
 
-    /// Spots remaining, derived from the live Firestore roster so the badge
-    /// tracks joins/leaves while the screen stays open. Falls back to the REST
-    /// snapshot until the first Firestore snapshot arrives.
-    private var liveSpotsLeft: Int {
-        guard let liveA = viewModel.liveTeamAPlayers,
-              let liveB = viewModel.liveTeamBPlayers else { return match.spotsLeft }
-        return max(0, match.spotsTotal - (liveA.count + liveB.count))
+    /// Spots remaining, derived from the live roster (app players + WhatsApp
+    /// guests) so the badge tracks changes while the screen stays open. Falls
+    /// back to the REST snapshot until the first Firestore snapshot arrives.
+    private var liveSpotsLeft: Int { viewModel.liveSpotsLeft }
+
+    private var guestSheetBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.guestSheetTeam != nil },
+            set: { if !$0 { viewModel.dismissAddGuest() } }
+        )
+    }
+
+    private func teamName(for team: String) -> String {
+        team == "A"
+            ? match.teamVisuals?.teamA.name ?? L10n.AdminMatchDetail.teamA
+            : match.teamVisuals?.teamB.name ?? L10n.AdminMatchDetail.teamB
+    }
+
+    private func teamColorHex(for team: String) -> String? {
+        team == "A" ? match.teamVisuals?.teamA.colorHex : match.teamVisuals?.teamB.colorHex
     }
 
     // MARK: - Lineup Section
@@ -374,9 +418,9 @@ struct AdminMatchDetailView: View {
         // live Firestore counts made both teams lose a slot whenever anyone
         // left, because the total dropped by 1 and the `/ 2` truncated it.
         // That also silently removed a drag-and-drop target for rebalancing.
-        let perTeamMax = max(1, match.spotsTotal / 2)
-        let maxA = max(perTeamMax, liveA.count)
-        let maxB = max(perTeamMax, liveB.count)
+        let perTeamMax = viewModel.perTeamCapacity
+        let maxA = max(perTeamMax, viewModel.occupiedCount(forTeam: "A"))
+        let maxB = max(perTeamMax, viewModel.occupiedCount(forTeam: "B"))
 
         return VStack(alignment: .leading, spacing: 16) {
             Text(L10n.AdminMatchDetail.currentLineup)
@@ -402,8 +446,8 @@ struct AdminMatchDetailView: View {
                 skeletonTeamCard(name: L10n.AdminMatchDetail.teamA)
                 skeletonTeamCard(name: L10n.AdminMatchDetail.teamB)
             } else {
-                teamLineup(name: match.teamVisuals?.teamA.name ?? L10n.AdminMatchDetail.teamA, colorHex: match.teamVisuals?.teamA.colorHex, team: "A", players: liveA, maxPlayers: maxA)
-                teamLineup(name: match.teamVisuals?.teamB.name ?? L10n.AdminMatchDetail.teamB, colorHex: match.teamVisuals?.teamB.colorHex, team: "B", players: liveB, maxPlayers: maxB)
+                teamLineup(name: teamName(for: "A"), colorHex: teamColorHex(for: "A"), team: "A", players: liveA, guests: viewModel.guests(forTeam: "A"), maxPlayers: maxA)
+                teamLineup(name: teamName(for: "B"), colorHex: teamColorHex(for: "B"), team: "B", players: liveB, guests: viewModel.guests(forTeam: "B"), maxPlayers: maxB)
             }
         }
         .padding(.horizontal, 20)
@@ -412,13 +456,14 @@ struct AdminMatchDetailView: View {
 
     // MARK: - Team Card
 
-    private func teamLineup(name: String, colorHex: String?, team: String, players: [AdminMatchPlayer], maxPlayers: Int) -> some View {
-        let emptyCount = max(0, maxPlayers - players.count)
+    private func teamLineup(name: String, colorHex: String?, team: String, players: [AdminMatchPlayer], guests: [WhatsAppGuest], maxPlayers: Int) -> some View {
+        let occupied = players.count + guests.count
+        let emptyCount = max(0, maxPlayers - occupied)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 FMTeamIdentityLabel(name: name, colorHex: colorHex, font: FMTypography.labelLarge)
                 Spacer()
-                Text(L10n.AdminMatchDetail.playerCount(players.count, maxPlayers))
+                Text(L10n.AdminMatchDetail.playerCount(occupied, maxPlayers))
                     .font(FMTypography.bodySmall)
                     .foregroundColor(FMColors.onSurfaceVariant)
             }
@@ -428,6 +473,15 @@ struct AdminMatchDetailView: View {
                 HStack(spacing: 12) {
                     ForEach(players) { player in
                         playerSlot(player: player, team: team)
+                    }
+                    ForEach(guests) { guest in
+                        WhatsAppGuestSlot(
+                            guest: guest,
+                            showsAdminBadge: viewModel.isAdmin,
+                            showsRemoveButton: viewModel.canManageGuests,
+                            isRemoveDisabled: viewModel.isGuestActionLoading,
+                            onRemove: { Task { await viewModel.removeGuest(guest) } }
+                        )
                     }
                     ForEach(0..<emptyCount, id: \.self) { index in
                         emptySlot(team: team, index: index)
@@ -511,26 +565,52 @@ struct AdminMatchDetailView: View {
 
     private func emptySlot(team: String, index: Int) -> some View {
         let dropId = "empty-\(team)-\(index)"
-        return VStack(spacing: 4) {
-            Circle()
-                .fill(FMColors.surfaceContainerHigh)
-                .frame(width: 44, height: 44)
-                .overlay(
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 14))
-                        .foregroundColor(highlightedDropId == dropId ? FMColors.primary : FMColors.outline)
-                )
-                .overlay(
+        let canAddGuest = viewModel.canAddGuest(toTeam: team)
+        let content = VStack(spacing: 4) {
+            Group {
+                if canAddGuest {
+                    // Same stroked circle + icon as the player's «Unirse» slot.
                     Circle()
-                        .stroke(FMColors.primary, lineWidth: 2)
-                        .opacity(highlightedDropId == dropId ? 1 : 0)
-                )
+                        .stroke(FMColors.onSurface, lineWidth: 1.5)
+                        .frame(width: 44, height: 44)
+                        .overlay(
+                            Image(systemName: "person.fill.badge.plus")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundColor(FMColors.onSurface)
+                        )
+                } else {
+                    Circle()
+                        .fill(FMColors.surfaceContainerHigh)
+                        .frame(width: 44, height: 44)
+                        .overlay(
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 14))
+                                .foregroundColor(highlightedDropId == dropId ? FMColors.primary : FMColors.outline)
+                        )
+                }
+            }
+            .overlay(
+                Circle()
+                    .stroke(FMColors.primary, lineWidth: 2)
+                    .opacity(highlightedDropId == dropId ? 1 : 0)
+            )
             Text(L10n.AdminMatchDetail.emptySlot)
                 .font(FMTypography.labelSmall)
-                .foregroundColor(FMColors.outline)
+                .foregroundColor(canAddGuest ? FMColors.onSurfaceVariant : FMColors.outline)
                 .lineLimit(1)
         }
         .frame(width: 56)
+        .contentShape(Rectangle())
+
+        return Group {
+            if canAddGuest {
+                Button { viewModel.openAddGuest(team: team) } label: { content }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.AdminMatchDetail.addGuestToTeam(teamName(for: team)))
+            } else {
+                content
+            }
+        }
         .if(canEdit) { view in
             view.dropDestination(for: AdminMatchPlayer.self) { dropped, _ in
                 guard let dragged = dropped.first else { return false }

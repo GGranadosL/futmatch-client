@@ -199,13 +199,13 @@ struct ReservedView: View {
             badgeIcon: badge.icon,
             teamA: FMMatchTeam(
                 name: match.teamAName,
-                avatarURLs: match.teamAPlayers.prefix(3).map { $0.avatarUrl },
+                avatarURLs: match.teamACardAvatarURLs,
                 playerCount: match.teamAPlayerCount,
                 colorHex: match.teamAColorHex
             ),
             teamB: FMMatchTeam(
                 name: match.teamBName,
-                avatarURLs: match.teamBPlayers.prefix(3).map { $0.avatarUrl },
+                avatarURLs: match.teamBCardAvatarURLs,
                 playerCount: match.teamBPlayerCount,
                 colorHex: match.teamBColorHex
             ),

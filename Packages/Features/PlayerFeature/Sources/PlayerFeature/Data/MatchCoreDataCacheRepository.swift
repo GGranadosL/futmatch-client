@@ -55,6 +55,9 @@ final class MatchCoreDataCacheRepository: MatchCacheRepositoryProtocol {
                 entity.teamAColor = item.teamVisuals?.teamA.colorHex
                 entity.teamBName = item.teamVisuals?.teamB.name
                 entity.teamBColor = item.teamVisuals?.teamB.colorHex
+                // A confirmed 0 overwrites any previous count, dropping stale guest avatars.
+                entity.teamAWhatsappGuestCount = Int32(item.teamAWhatsappGuestCount)
+                entity.teamBWhatsappGuestCount = Int32(item.teamBWhatsappGuestCount)
                 entity.cachedAt = Date()
             }
 
@@ -87,7 +90,11 @@ final class MatchCoreDataCacheRepository: MatchCacheRepositoryProtocol {
     // MARK: - Private Mapping
 
     private func mapToMatchItem(_ entity: CachedMatchEntity) -> MatchItem? {
-        MatchItem(
+        let teamAPlayers = decodePlayers(entity.teamAPlayersJSON)
+        let teamBPlayers = decodePlayers(entity.teamBPlayersJSON)
+        let guestsA = Int(entity.teamAWhatsappGuestCount)
+        let guestsB = Int(entity.teamBWhatsappGuestCount)
+        return MatchItem(
             id: entity.id,
             venueName: entity.venueName,
             location: entity.location,
@@ -97,8 +104,8 @@ final class MatchCoreDataCacheRepository: MatchCacheRepositoryProtocol {
             price: entity.price,
             matchType: entity.matchType,
             spotsLeft: Int(entity.spotsLeft),
-            teamAPlayers: decodePlayers(entity.teamAPlayersJSON),
-            teamBPlayers: decodePlayers(entity.teamBPlayersJSON),
+            teamAPlayers: teamAPlayers,
+            teamBPlayers: teamBPlayers,
             teamAMax: Int(entity.teamAMax),
             teamBMax: Int(entity.teamBMax),
             distance: entity.distance,
@@ -112,7 +119,13 @@ final class MatchCoreDataCacheRepository: MatchCacheRepositoryProtocol {
             matchStatus: MatchStatus(backend: entity.matchStatus),
             latitude: entity.latitude,
             longitude: entity.longitude,
-            teamVisuals: teamVisuals(from: entity)
+            teamVisuals: teamVisuals(from: entity),
+            // The cache keeps no separate occupied count; app roster + guests
+            // restores it so a guests-only match still shows its occupancy.
+            teamAOccupiedCount: guestsA > 0 ? teamAPlayers.count + guestsA : nil,
+            teamBOccupiedCount: guestsB > 0 ? teamBPlayers.count + guestsB : nil,
+            teamAWhatsappGuestCount: guestsA,
+            teamBWhatsappGuestCount: guestsB
         )
     }
 

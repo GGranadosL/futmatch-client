@@ -12,6 +12,9 @@ struct MatchPricingView: View {
     let maxPlayers: Int
     let fetchPricingEstimate: FetchPricingEstimateUseCaseProtocol
     let fetchCustomPricing: FetchCustomPricingUseCaseProtocol
+    /// Price to preselect (e.g. a saved template's), re-evaluated against the
+    /// current pricing rules. `nil` keeps the recommended option.
+    var preferredPriceInCents: Int? = nil
     let isSaving: Bool
     let onConfirm: (PricingOption) -> Void
 
@@ -52,6 +55,7 @@ struct MatchPricingView: View {
                     fieldName: fieldName,
                     maxPlayers: maxPlayers,
                     fetchCustom: fetchCustomPricing,
+                    preferredPriceInCents: preferredPriceInCents,
                     isSaving: isSaving,
                     onConfirm: onConfirm
                 )
@@ -95,6 +99,7 @@ private struct MatchPricingContentView: View {
         fieldName: String,
         maxPlayers: Int,
         fetchCustom: FetchCustomPricingUseCaseProtocol,
+        preferredPriceInCents: Int?,
         isSaving: Bool,
         onConfirm: @escaping (PricingOption) -> Void
     ) {
@@ -106,7 +111,8 @@ private struct MatchPricingContentView: View {
             wrappedValue: MatchPricingViewModel(
                 estimate: estimate,
                 fieldId: fieldId,
-                fetchCustom: fetchCustom
+                fetchCustom: fetchCustom,
+                preferredPriceInCents: preferredPriceInCents
             )
         )
     }
@@ -132,7 +138,7 @@ private struct MatchPricingContentView: View {
                     Text(L10n.Pricing.title)
                         .font(FMTypography.titleSmall)
                         .foregroundColor(FMColors.onSurface)
-                    Text("\(fieldName) · Máx. \(maxPlayers) jugadores")
+                    Text(L10n.Pricing.subtitle(fieldName: fieldName, maxPlayers: maxPlayers))
                         .font(FMTypography.labelSmall)
                         .foregroundColor(FMColors.onSurfaceVariant)
                 }
@@ -144,7 +150,7 @@ private struct MatchPricingContentView: View {
                 isLoading: isSaving,
                 // Non-viable prices are allowed on purpose (test matches, promotions that only
                 // recover the field rent); the "No viable" badge and warning still show.
-                isEnabled: !viewModel.isLoadingCustom && !isSaving,
+                isEnabled: !viewModel.isLoadingCustom && viewModel.customError == nil && !isSaving,
                 fadeHeight: 12,
                 action: {
                     onConfirm(viewModel.selectedOption)

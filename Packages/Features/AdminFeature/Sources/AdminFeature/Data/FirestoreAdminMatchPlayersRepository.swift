@@ -18,12 +18,14 @@ final class FirestoreAdminMatchPlayersRepository: AdminMatchPlayersListenerProto
                         return
                     }
 
-                    guard let data = snapshot?.data(),
-                          let rawPlayers = data["players"] as? [[String: Any]] else {
-                        return
-                    }
+                    guard let data = snapshot?.data() else { return }
+                    let rawPlayers = data["players"] as? [[String: Any]]
+                    let rawGuests = data["whatsappGuests"] as? [[String: Any]]
+                    // A match full of guests can have no `players` key at all;
+                    // only skip documents that carry neither array.
+                    guard rawPlayers != nil || rawGuests != nil else { return }
 
-                    let players = rawPlayers.compactMap { AdminMatchPlayerFirestoreDTO(dict: $0) }
+                    let players = (rawPlayers ?? []).compactMap { AdminMatchPlayerFirestoreDTO(dict: $0) }
                     let teamA = players
                         .filter { $0.team.uppercased() == "A" }
                         .map { $0.toMatchPlayer() }
@@ -42,7 +44,8 @@ final class FirestoreAdminMatchPlayersRepository: AdminMatchPlayersListenerProto
                         AdminMatchPlayersSnapshot(
                             teamAPlayers: teamA,
                             teamBPlayers: teamB,
-                            reservationsByPlayerId: reservations
+                            reservationsByPlayerId: reservations,
+                            whatsappGuests: rawGuests.map { WhatsAppGuestFirestoreDTO.parse($0) }
                         )
                     )
                 }
@@ -103,5 +106,19 @@ private struct AdminMatchPlayerFirestoreDTO {
             country: country,
             isExternal: isExternal
         )
+    }
+}
+
+// MARK: - WhatsApp guest DTO
+
+enum WhatsAppGuestFirestoreDTO {
+    /// Parses `whatsappGuests` entries (`{id, name, team}`), dropping malformed ones.
+    static func parse(_ raw: [[String: Any]]) -> [WhatsAppGuest] {
+        raw.compactMap { dict in
+            guard let id = dict["id"] as? String, !id.isEmpty,
+                  let team = (dict["team"] as? String)?.uppercased(),
+                  team == "A" || team == "B" else { return nil }
+            return WhatsAppGuest(id: id, name: dict["name"] as? String ?? "", team: team)
+        }
     }
 }

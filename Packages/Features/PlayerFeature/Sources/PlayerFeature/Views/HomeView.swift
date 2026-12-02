@@ -232,7 +232,8 @@ struct HomeContentView: View {
 
     // MARK: - Next Game Section
 
-    private func nextGameDateLabel(for match: MatchItem) -> String {
+    /// "Today" / "Tomorrow", otherwise the short date. Shared by Next Game and Suggested Games.
+    private func matchDayLabel(for match: MatchItem) -> String {
         let calendar = Calendar.current
         if calendar.isDateInToday(match.startDate) {
             return L10n.NextGame.today
@@ -248,7 +249,7 @@ struct HomeContentView: View {
                 FMNextGameCard(
                     title: L10n.NextGame.title,
                     liveLabel: match.isOngoing() ? L10n.NextGame.inProgress : nil,
-                    dateLabel: nextGameDateLabel(for: match),
+                    dateLabel: matchDayLabel(for: match),
                     time: MatchFormatters.timeLabel(match.startDate),
                     address: match.location,
                     fieldName: match.venueName,
@@ -351,6 +352,7 @@ struct HomeContentView: View {
                                 venueName: match.venueName,
                                 price: match.price,
                                 timeRange: match.timeRange,
+                                dateLabel: matchDayLabel(for: match),
                                 fieldImageUrl: match.fieldImageUrl,
                                 onTap: {
                                     navigationPath.append(match)

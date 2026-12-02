@@ -250,9 +250,26 @@ public struct AdminDependencyFactory {
         AdminMatchesViewModel(fetchUseCase: makeFetchOrganizerMatchesUseCase())
     }
 
+    func makeFetchMatchTemplatesUseCase() -> FetchMatchTemplatesUseCaseProtocol {
+        FetchMatchTemplatesUseCase(repository: makeAdminMatchRepository())
+    }
+
+    func makeDeleteMatchTemplateUseCase() -> DeleteMatchTemplateUseCaseProtocol {
+        DeleteMatchTemplateUseCase(repository: makeAdminMatchRepository())
+    }
+
     @MainActor
-    func makeNewMatchViewModel(context: NSManagedObjectContext) -> NewMatchViewModel {
+    func makeMatchTemplatesViewModel() -> MatchTemplatesViewModel {
+        MatchTemplatesViewModel(
+            fetchTemplatesUseCase: makeFetchMatchTemplatesUseCase(),
+            deleteTemplateUseCase: makeDeleteMatchTemplateUseCase()
+        )
+    }
+
+    @MainActor
+    func makeNewMatchViewModel(context: NSManagedObjectContext, template: MatchTemplate? = nil) -> NewMatchViewModel {
         NewMatchViewModel(
+            template: template,
             createMatchUseCase: makeCreateMatchUseCase(),
             fetchFieldIdNamesUseCase: makeFetchFieldIdNamesUseCase(),
             fetchOrganizersUseCase: makeFetchOrganizersUseCase(),
@@ -345,8 +362,24 @@ public struct AdminDependencyFactory {
             subscribeUseCase: makeSubscribeAdminMatchPlayersUseCase(),
             cancelUseCase: makeCancelAdminMatchUseCase(),
             fetchPlayersUseCase: makeFetchAdminMatchPlayersUseCase(),
-            rebalanceUseCase: makeRebalanceTeamsUseCase()
+            rebalanceUseCase: makeRebalanceTeamsUseCase(),
+            addGuestUseCase: makeAddWhatsAppGuestUseCase(),
+            removeGuestUseCase: makeRemoveWhatsAppGuestUseCase(),
+            // `.all` is the ADMIN-only scope (AdminPanel); organizers browse
+            // their assigned fields and only see guests. The backend re-checks ADMIN.
+            isAdmin: fieldListScope == .all
         )
+    }
+
+    func makeAddWhatsAppGuestUseCase() -> AddWhatsAppGuestUseCaseProtocol {
+        AddWhatsAppGuestUseCase(
+            repository: makeAdminMatchRepository(),
+            defaultName: L10n.AdminMatchDetail.guestDefaultName
+        )
+    }
+
+    func makeRemoveWhatsAppGuestUseCase() -> RemoveWhatsAppGuestUseCaseProtocol {
+        RemoveWhatsAppGuestUseCase(repository: makeAdminMatchRepository())
     }
 
     func makeCompleteMatchUseCase() -> CompleteMatchUseCaseProtocol {
@@ -358,7 +391,8 @@ public struct AdminDependencyFactory {
         MatchSupervisionViewModel(
             match: match,
             subscribeUseCase: makeSubscribeAdminMatchPlayersUseCase(),
-            completeUseCase: makeCompleteMatchUseCase()
+            completeUseCase: makeCompleteMatchUseCase(),
+            fetchDetailUseCase: makeFetchAdminMatchPlayersUseCase()
         )
     }
 

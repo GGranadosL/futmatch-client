@@ -184,6 +184,10 @@ public struct CreateMatchParams {
     public let playerLevel: MatchPlayerLevel
     public let teamAId: String?
     public let teamBId: String?
+    /// Saved template being reused. The server creates a new match and updates
+    /// this template in the same transaction. `nil` when creating from scratch.
+    public let templateId: String?
+    public let discountIds: [String]
 
     public init(
         fieldId: String,
@@ -198,7 +202,9 @@ public struct CreateMatchParams {
         gender: MatchGender,
         playerLevel: MatchPlayerLevel,
         teamAId: String? = nil,
-        teamBId: String? = nil
+        teamBId: String? = nil,
+        templateId: String? = nil,
+        discountIds: [String] = []
     ) {
         self.fieldId = fieldId
         self.fieldName = fieldName
@@ -213,5 +219,7 @@ public struct CreateMatchParams {
         self.playerLevel = playerLevel
         self.teamAId = teamAId
         self.teamBId = teamBId
+        self.templateId = templateId
+        self.discountIds = discountIds
     }
 }

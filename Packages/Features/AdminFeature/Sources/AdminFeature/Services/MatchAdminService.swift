@@ -10,8 +10,12 @@ protocol MatchAdminServiceProtocol {
     func updateMatch(_ params: UpdateMatchParams) async throws -> AdminMatch
     func cancelMatch(matchId: String, reason: String) async throws
     func completeMatch(params: CompleteMatchParams) async throws
-    func fetchMatchDetail(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer])
+    func fetchMatchDetail(matchId: String) async throws -> AdminMatchDetailSnapshot
     func rebalanceTeams(matchId: String, players: [PlayerTeamAssignmentDTO]) async throws
+    func addWhatsAppGuest(matchId: String, name: String, team: String) async throws
+    func removeWhatsAppGuest(matchId: String, guestId: String) async throws
+    func fetchMatchTemplates() async throws -> [MatchTemplate]
+    func deleteMatchTemplate(templateId: String) async throws -> Bool
 }
 
 // MARK: - Implementation
@@ -63,14 +67,38 @@ struct MatchAdminService: MatchAdminServiceProtocol {
         )
     }
 
-    func fetchMatchDetail(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]) {
+    func fetchMatchDetail(matchId: String) async throws -> AdminMatchDetailSnapshot {
         let response: AdminMatchDetailResponseDTO = try await apiClient.request(
             endpoint: MatchAdminEndpoint.fetchDetail(matchId: matchId)
         )
-        return (
-            teamA: response.data.teams.teamA.players.map { $0.toAdminMatchPlayer() },
-            teamB: response.data.teams.teamB.players.map { $0.toAdminMatchPlayer() }
+        return response.data.toDomain()
+    }
+
+    func addWhatsAppGuest(matchId: String, name: String, team: String) async throws {
+        let _: WhatsAppGuestChangeResponseDTO = try await apiClient.request(
+            endpoint: MatchAdminEndpoint.addWhatsAppGuest(matchId: matchId),
+            body: AddWhatsAppGuestRequestDTO(name: name, team: team)
         )
+    }
+
+    func removeWhatsAppGuest(matchId: String, guestId: String) async throws {
+        let _: WhatsAppGuestChangeResponseDTO = try await apiClient.request(
+            endpoint: MatchAdminEndpoint.removeWhatsAppGuest(matchId: matchId, guestId: guestId)
+        )
+    }
+
+    func fetchMatchTemplates() async throws -> [MatchTemplate] {
+        let response: MatchTemplateListResponseDTO = try await apiClient.request(
+            endpoint: MatchAdminEndpoint.fetchTemplates
+        )
+        return response.data.map { $0.toDomain() }
+    }
+
+    func deleteMatchTemplate(templateId: String) async throws -> Bool {
+        let response: DeleteMatchTemplateResponseDTO = try await apiClient.request(
+            endpoint: MatchAdminEndpoint.deleteTemplate(templateId: templateId)
+        )
+        return response.data
     }
 
     func rebalanceTeams(matchId: String, players: [PlayerTeamAssignmentDTO]) async throws {
