@@ -2375,23 +2375,6 @@
         }
       }
     },
-    "matchDetail.join.alert.message" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We've reserved your spot in the match. Now just complete the payment to confirm your access. Remember you have 5 minutes before the reservation is automatically cancelled."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya reservamos tu lugar en el partido. Ahora solo falta completar el pago para confirmar tu acceso. Recuerda que tienes 5 minutos antes de que la reserva se cancele automáticamente."
-          }
-        }
-      }
-    },
     "matchDetail.join.alert.pay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2405,57 +2388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pagar"
-          }
-        }
-      }
-    },
-    "matchDetail.join.alert.payLater" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pay later"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pagar después"
-          }
-        }
-      }
-    },
-    "matchDetail.join.alert.payNow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pay now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pagar ahora"
-          }
-        }
-      }
-    },
-    "matchDetail.join.alert.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your spot is reserved!"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¡Tu lugar está apartado!"
           }
         }
       }

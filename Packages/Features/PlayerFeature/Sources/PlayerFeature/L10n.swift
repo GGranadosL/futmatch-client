@@ -722,18 +722,6 @@ public enum L10n {
 
     // MARK: - Join Alert
     public enum JoinAlert {
-        public static var title: String {
-            NSLocalizedString("matchDetail.join.alert.title", bundle: .module, comment: "")
-        }
-        public static var message: String {
-            NSLocalizedString("matchDetail.join.alert.message", bundle: .module, comment: "")
-        }
-        public static var payNow: String {
-            NSLocalizedString("matchDetail.join.alert.payNow", bundle: .module, comment: "")
-        }
-        public static var payLater: String {
-            NSLocalizedString("matchDetail.join.alert.payLater", bundle: .module, comment: "")
-        }
         public static func countdown(_ time: String) -> String {
             String(format: NSLocalizedString("matchDetail.join.alert.countdown", bundle: .module, comment: ""), time)
         }

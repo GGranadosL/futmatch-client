@@ -5,7 +5,6 @@ import FMDesignSystem
 import SharedModels
 import PersistenceFramework
 @_spi(CustomerSessionBetaAccess) import StripePaymentSheet
-import Lottie
 
 // MARK: - Shimmer Effect
 
@@ -148,7 +147,6 @@ struct MatchDetailView: View {
 
     // MARK: - Join State
 
-    @State private var showJoinOverlay = false
     @State private var hasJoined = false
     @State private var pendingTeam: JoinTeam? = nil
     @State private var countdownSeconds: Int = 300
@@ -279,20 +277,6 @@ struct MatchDetailView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             content
-            if showJoinOverlay {
-                JoinConfirmationOverlay(
-                    countdownSeconds: countdownSeconds,
-                    onPayNow: {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            showJoinOverlay = false
-                        }
-                        requestPaymentPresentation()
-                    },
-                    onPayLater: { confirmJoin() }
-                )
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-                .zIndex(1)
-            }
             if showLeaveConfirm {
                 FMConfirmationAlert(
                     icon: "xmark.circle.fill",
@@ -609,7 +593,6 @@ struct MatchDetailView: View {
                 viewModel.clearJoinData()
                 viewModel.clearJoinError()
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    showJoinOverlay = false
                     hasJoined = false
                     reservationExpired = false
                     showErrorOverlay = true
@@ -1777,10 +1760,13 @@ struct MatchDetailView: View {
             countdownSeconds = ttlSeconds
             hasJoined = true
             reservationExpired = false
-            withAnimation(.easeInOut(duration: 0.25)) {
-                showJoinOverlay = true
-            }
             startCountdown()
+            // Straight to Stripe — no "spot reserved" popup. If the user closes the
+            // sheet, the bottom bar keeps the countdown and the Pay button.
+            // `onChange(of: joinData)` prepares the sheet only on the next render,
+            // so prepare it here or the presentation would find it nil.
+            if paymentSheet == nil { preparePaymentSheet(from: data) }
+            requestPaymentPresentation()
         }
     }
 
@@ -1821,13 +1807,6 @@ struct MatchDetailView: View {
         }
     }
 
-    /// User tapped "Continuar" — close overlay but keep countdown + pay bar.
-    private func confirmJoin() {
-        withAnimation(.easeInOut(duration: 0.25)) {
-            showJoinOverlay = false
-        }
-    }
-
     /// Reservation countdown reached 0 without payment — reset the join state and
     /// show the "reservation expired / processing cancellation" message until the
     /// backend removes the user from the team in Firebase.
@@ -1843,7 +1822,6 @@ struct MatchDetailView: View {
         // instead of waiting for the backend to drop the user from Firestore.
         viewModel.clearPendingPaymentIssue()
         withAnimation(.easeInOut(duration: 0.25)) {
-            showJoinOverlay = false
             hasJoined = false
             // Only show the expired message if the user is still reserved in
             // Firebase; otherwise they can simply rejoin.
@@ -1876,7 +1854,7 @@ struct MatchDetailView: View {
     /// `shouldPresentPayment`, which the existing `.onChange(of: shouldPresentPayment)`
     /// handler uses to find the topmost view controller and call
     /// `sheet.present(from:completion:)`. A declined gate is a silent no-op: no
-    /// toast, no overlay, `paymentSheet`/`hasJoined`/`showJoinOverlay` untouched —
+    /// toast, no overlay, `paymentSheet`/`hasJoined` untouched —
     /// identical in spirit to the existing `.canceled` branch in `handlePaymentResult`.
     private func requestPaymentPresentation() {
         guard isAuthenticated else {
@@ -1962,14 +1940,13 @@ struct MatchDetailView: View {
         case .completed:
             viewModel.trackPaymentSheetCompleted()
             // Stripe reported the payment as completed on the client side.
-            // Stop the reservation countdown and dismiss the join overlay, then
-            // poll the backend to get the authoritative payment status.
+            // Stop the reservation countdown, then poll the backend to get the
+            // authoritative payment status.
             countdownTimer?.invalidate()
             countdownTimer = nil
             countdownExpiry = nil
             paymentSheet = nil
             withAnimation(.easeInOut(duration: 0.25)) {
-                showJoinOverlay = false
                 hasJoined = false
             }
             Task { await viewModel.confirmPaymentViaPolling() }
@@ -1993,97 +1970,6 @@ private struct MatchDetailModifiers: ViewModifier {
 }
 
 
-
-// MARK: - Join Confirmation Overlay
-
-private struct JoinConfirmationOverlay: View {
-    let countdownSeconds: Int
-    let onPayNow: () -> Void
-    let onPayLater: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var animationName: String {
-        colorScheme == .dark ? "success_dark" : "success"
-    }
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.5)
-                .ignoresSafeArea()
-                .onTapGesture { /* absorb taps behind card */ }
-
-            VStack(spacing: 0) {
-                // Lottie animation
-                LottieView(animation: .named(animationName, bundle: .module))
-                    .playing(loopMode: .playOnce)
-                    .resizable()
-                    .frame(width: 140, height: 140)
-                    .padding(.top, 12)
-                    .padding(.bottom, 0)
-
-                // Title
-                Text(L10n.JoinAlert.title)
-                    .font(FMTypography.titleLarge)
-                    .foregroundColor(FMColors.onSurface)
-                    .bold()
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-
-                // Message
-                Text(L10n.JoinAlert.message)
-                    .font(FMTypography.bodySmall)
-                    .foregroundColor(FMColors.onSurfaceVariant)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 10)
-
-                // Countdown row
-                HStack(spacing: 6) {
-                    Image(systemName: "clock")
-                        .font(.system(size: 13))
-                        .foregroundColor(FMColors.onSurfaceVariant)
-                    Text(L10n.JoinAlert.countdown(formattedCountdown(countdownSeconds)))
-                        .font(FMTypography.bodySmall)
-                        .foregroundColor(FMColors.onSurface)
-                        .monospacedDigit()
-                }
-                .padding(.top, 16)
-
-                // Pay now button
-                Button(action: onPayNow) {
-                    Text(L10n.JoinAlert.payNow)
-                        .font(FMTypography.labelLarge)
-                        .foregroundColor(FMColors.onPrimary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(FMColors.primary)
-                        )
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 24)
-
-                // Pay later button
-                Button(action: onPayLater) {
-                    Text(L10n.JoinAlert.payLater)
-                        .font(FMTypography.labelLarge)
-                        .foregroundColor(FMColors.onSurfaceVariant)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .padding(.bottom, 12)
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(FMColors.surfaceContainerLowest)
-            )
-            .padding(.horizontal, 24)
-        }
-    }
-}
 
 /// How the payment explainer was opened: where it starts and whether closing
 /// it continues to the Stripe sheet (first payment).
