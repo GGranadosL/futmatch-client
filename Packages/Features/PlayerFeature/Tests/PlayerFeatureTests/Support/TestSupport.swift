@@ -21,12 +21,15 @@ extension MatchItem {
         teamBPlayers: [MatchPlayer] = [],
         teamAMax: Int = 5,
         teamBMax: Int = 5,
-        matchStatus: MatchStatus = .scheduled
+        matchStatus: MatchStatus = .scheduled,
+        startDate: Date = Date(),
+        captureWindowHours: Int? = nil
     ) -> MatchItem {
         MatchItem(
             id: id,
             venueName: venueName,
             timeRange: timeRange,
+            startDate: startDate,
             price: price,
             matchType: matchType,
             spotsLeft: spotsLeft,
@@ -34,7 +37,8 @@ extension MatchItem {
             teamBPlayers: teamBPlayers,
             teamAMax: teamAMax,
             teamBMax: teamBMax,
-            matchStatus: matchStatus
+            matchStatus: matchStatus,
+            captureWindowHours: captureWindowHours
         )
     }
 }

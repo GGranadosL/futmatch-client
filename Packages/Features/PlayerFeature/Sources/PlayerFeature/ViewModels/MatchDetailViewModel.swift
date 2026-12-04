@@ -17,6 +17,9 @@ final class MatchDetailViewModel: ObservableObject {
 
     @Published private(set) var liveTeamAPlayers: [MatchPlayer]?
     @Published private(set) var liveTeamBPlayers: [MatchPlayer]?
+    /// WhatsApp guests from Firestore while the match is active. `nil` until a
+    /// document carrying `whatsappGuests` arrives.
+    @Published private(set) var liveWhatsappGuests: [MatchWhatsAppGuest]?
     /// Non-nil when the current user has an active RESERVED slot — holds the expiry date.
     @Published private(set) var currentUserReservedUntil: Date?
     /// Non-nil when Firestore player stream fails.
@@ -82,6 +85,20 @@ final class MatchDetailViewModel: ObservableObject {
         let all = (liveTeamAPlayers ?? []) + (liveTeamBPlayers ?? [])
         return all.contains { $0.playerId == userId }
     }
+
+    /// WhatsApp guests to show in the lineup. Finished matches use the
+    /// authenticated detail snapshot; active ones use Firestore, falling back to
+    /// whatever the detail carried until the first guest-aware document arrives.
+    var whatsappGuests: [MatchWhatsAppGuest] {
+        if match.matchStatus == .completed || match.matchStatus == .canceled {
+            return match.whatsappGuests
+        }
+        return liveWhatsappGuests ?? match.whatsappGuests
+    }
+
+    func whatsappGuests(forTeam team: String) -> [MatchWhatsAppGuest] {
+        whatsappGuests.filter { $0.team == team }
+    }
     @Published private(set) var isLeaving = false
     @Published private(set) var leaveError: String?
     /// Becomes true after a successful leave — view should dismiss.
@@ -99,6 +116,8 @@ final class MatchDetailViewModel: ObservableObject {
     private let fetchPendingPaymentUseCase: FetchPendingMatchPaymentUseCaseProtocol
     private let fetchFieldAttributeCatalogsUseCase: FetchFieldAttributeCatalogsUseCaseProtocol
     private let authorizeSensitiveActionUseCase: AuthorizeSensitiveActionUseCaseProtocol
+    private let hasSeenPaymentInfoUseCase: HasSeenPaymentInfoUseCaseProtocol
+    private let markPaymentInfoSeenUseCase: MarkPaymentInfoSeenUseCaseProtocol
     /// Resolves the signed-in user's id. Injected so the reservation and payment-recovery
     /// branches are testable without touching the real Keychain.
     private let currentUserId: () -> String?
@@ -118,6 +137,8 @@ final class MatchDetailViewModel: ObservableObject {
         fetchPendingPaymentUseCase: FetchPendingMatchPaymentUseCaseProtocol,
         fetchFieldAttributeCatalogsUseCase: FetchFieldAttributeCatalogsUseCaseProtocol,
         authorizeSensitiveActionUseCase: AuthorizeSensitiveActionUseCaseProtocol,
+        hasSeenPaymentInfoUseCase: HasSeenPaymentInfoUseCaseProtocol,
+        markPaymentInfoSeenUseCase: MarkPaymentInfoSeenUseCaseProtocol,
         currentUserId: @escaping () -> String? = { KeychainManager.shared.userId },
         analytics: AnalyticsTracking = NoOpAnalytics(),
         joinSource: AnalyticsJoinSource = .nearby
@@ -133,6 +154,8 @@ final class MatchDetailViewModel: ObservableObject {
         self.fetchPendingPaymentUseCase = fetchPendingPaymentUseCase
         self.fetchFieldAttributeCatalogsUseCase = fetchFieldAttributeCatalogsUseCase
         self.authorizeSensitiveActionUseCase = authorizeSensitiveActionUseCase
+        self.hasSeenPaymentInfoUseCase = hasSeenPaymentInfoUseCase
+        self.markPaymentInfoSeenUseCase = markPaymentInfoSeenUseCase
         self.currentUserId = currentUserId
         self.analytics = analytics
         self.joinSource = joinSource
@@ -163,6 +186,36 @@ final class MatchDetailViewModel: ObservableObject {
             detailError = error.apiErrorMessage ?? error.localizedDescription
         }
         isLoadingDetail = false
+    }
+
+    // MARK: - Payment Capture Window
+
+    /// When the hold becomes a real charge. The join response is the freshest
+    /// source; the match detail covers users who joined in an earlier session.
+    var captureWindow: PaymentCaptureWindow {
+        PaymentCaptureWindow(hours: joinData?.captureWindowHours ?? match.captureWindowHours)
+    }
+
+    /// The moment the player's card is actually charged for this match.
+    var chargeDate: Date {
+        captureWindow.chargeDate(matchStart: match.startDate)
+    }
+
+    /// A paid (JOINED) player inside the charge window can still leave, but the
+    /// charge is real: the money only comes back if the match is cancelled.
+    /// Unpaid reservations are always released without a charge.
+    func leavingForfeitsPayment(now: Date = Date()) -> Bool {
+        isCurrentUserJoined && captureWindow.isClosed(now: now, matchStart: match.startDate)
+    }
+
+    /// `true` until the player has dismissed the capture explainer once; the
+    /// view shows it before the first payment.
+    var shouldShowPaymentInfoBeforePaying: Bool {
+        !hasSeenPaymentInfoUseCase.execute()
+    }
+
+    func markPaymentInfoSeen() {
+        markPaymentInfoSeenUseCase.execute()
     }
 
     // MARK: - Payment Security Gate
@@ -440,6 +493,10 @@ final class MatchDetailViewModel: ObservableObject {
                 playersError = nil
                 liveTeamAPlayers = snapshot.teamAPlayers
                 liveTeamBPlayers = snapshot.teamBPlayers
+                // `nil` = document predates guests: keep the last known list.
+                if let guests = snapshot.whatsappGuests {
+                    liveWhatsappGuests = guests
+                }
                 if let userId {
                     currentUserReservedUntil = snapshot.reservationsByPlayerId[userId]
                     // Try local cache first, then recover from backend if missing.

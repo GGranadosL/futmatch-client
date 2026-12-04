@@ -1,5 +1,4 @@
 import SwiftUI
-import Lottie
 
 /// Success alert component with Lottie animation.
 /// Used for success messages, confirmations, or notifications with a celebratory animation.
@@ -8,12 +7,6 @@ public struct FMSuccessAlert: View {
     let message: String
     let buttonTitle: String
     let onDismiss: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var animationName: String {
-        colorScheme == .dark ? "success_dark" : "success"
-    }
-
     public init(
         title: String,
         message: String,
@@ -34,10 +27,7 @@ public struct FMSuccessAlert: View {
 
             VStack(spacing: 0) {
                 // Lottie animation
-                LottieView(animation: .named(animationName, bundle: .module))
-                    .playing(loopMode: .playOnce)
-                    .resizable()
-                    .frame(width: 140, height: 140)
+                FMSuccessAnimation(size: 140)
                     .padding(.top, 12)
 
                 // Title

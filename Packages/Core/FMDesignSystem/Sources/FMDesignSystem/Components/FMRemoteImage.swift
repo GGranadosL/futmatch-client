@@ -6,23 +6,33 @@ import SwiftUI
 ///
 /// Callers keep applying their own `.frame` / `.clipShape` / `.overlay` —
 /// this view only decides what pixels to show, not how they're framed.
-/// `placeholder` covers both "no URL" and "still loading" since there is no
-/// network activity worth distinguishing once the shared cache is warm.
+///
+/// Three states:
+/// - image known (seeded from memory, or loaded) → the image;
+/// - loading → a neutral surface, never `placeholder`: the placeholder is
+///   usually a *different picture* (the stock field, initials), and showing it
+///   for the few frames a disk read takes reads as a flicker (picture A → B);
+/// - no URL, or the load failed → `placeholder`.
 public struct FMRemoteImage<Placeholder: View>: View {
     private let urlString: String?
     private let placeholder: () -> Placeholder
 
     // Seeded synchronously from the memory cache so an already-loaded image
-    // never flashes a placeholder on re-appear (matches the pattern
-    // FMMatchCard/AdminFieldCard already used with the old FMImageCache).
+    // shows on the first frame, without a fade, when a view re-appears.
     @State private var image: UIImage?
+    /// The URL `image` belongs to, so a re-run of `.task(id:)` for the same
+    /// URL doesn't reassign it.
+    @State private var loadedURL: String?
+    @State private var didFail = false
 
     public init(
         urlString: String?,
         @ViewBuilder placeholder: @escaping () -> Placeholder
     ) {
         self.urlString = urlString
-        self._image = State(initialValue: urlString.flatMap { FMImageCache.shared.image(for: $0) })
+        let seeded = urlString.flatMap { FMImageCache.shared.image(for: $0) }
+        self._image = State(initialValue: seeded)
+        self._loadedURL = State(initialValue: seeded == nil ? nil : urlString)
         self.placeholder = placeholder
     }
 
@@ -31,8 +41,12 @@ public struct FMRemoteImage<Placeholder: View>: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-            } else {
+                    .transition(.opacity)
+            } else if urlString == nil || didFail {
                 placeholder()
+            } else {
+                Rectangle()
+                    .fill(FMColors.surfaceContainerHigh)
             }
         }
         .task(id: urlString) {
@@ -43,12 +57,28 @@ public struct FMRemoteImage<Placeholder: View>: View {
     private func load() async {
         guard let urlString else {
             image = nil
+            loadedURL = nil
+            didFail = false
             return
         }
+        if image != nil, loadedURL == urlString { return }
+        didFail = false
+
+        let loaded: UIImage?
         if let cached = await FMImageCache.shared.image(for: urlString) {
-            image = cached
-            return
+            loaded = cached
+        } else {
+            loaded = await FMImageLoader.shared.load(urlString)
         }
-        image = await FMImageLoader.shared.load(urlString)
+        guard !Task.isCancelled else { return }
+
+        if let loaded {
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            loadedURL = urlString
+        } else {
+            image = nil
+            loadedURL = nil
+            didFail = true
+        }
     }
 }

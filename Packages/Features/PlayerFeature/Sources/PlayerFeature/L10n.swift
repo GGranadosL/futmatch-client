@@ -274,6 +274,13 @@ public enum L10n {
 
     // MARK: - Match Detail
     public enum MatchDetail {
+        /// Short label for WhatsApp guests saved with the automatic name.
+        public static var guestShortName: String {
+            NSLocalizedString("matchDetail.guestShortName", bundle: .module, comment: "")
+        }
+        public static var whatsappGuest: String {
+            NSLocalizedString("matchDetail.whatsappGuest", bundle: .module, comment: "")
+        }
         public static func organizedBy(_ name: String) -> String {
             String(format: NSLocalizedString("matchDetail.organizedBy", bundle: .module, comment: ""), name)
         }
@@ -421,8 +428,8 @@ public enum L10n {
         public static var leaveMatchError: String {
             NSLocalizedString("matchDetail.leaveMatchError", bundle: .module, comment: "")
         }
-        public static var leaveNoRefundTitle: String {
-            NSLocalizedString("matchDetail.leaveNoRefundTitle", bundle: .module, comment: "")
+        public static func leaveNoRefundTitle(_ hours: Int) -> String {
+            String(format: NSLocalizedString("matchDetail.leaveNoRefundTitle", bundle: .module, comment: ""), hours)
         }
         public static var leaveNoRefundMessage: String {
             NSLocalizedString("matchDetail.leaveNoRefundMessage", bundle: .module, comment: "")
@@ -715,24 +722,38 @@ public enum L10n {
 
     // MARK: - Join Alert
     public enum JoinAlert {
-        public static var title: String {
-            NSLocalizedString("matchDetail.join.alert.title", bundle: .module, comment: "")
-        }
-        public static var message: String {
-            NSLocalizedString("matchDetail.join.alert.message", bundle: .module, comment: "")
-        }
-        public static var payNow: String {
-            NSLocalizedString("matchDetail.join.alert.payNow", bundle: .module, comment: "")
-        }
-        public static var payLater: String {
-            NSLocalizedString("matchDetail.join.alert.payLater", bundle: .module, comment: "")
-        }
         public static func countdown(_ time: String) -> String {
             String(format: NSLocalizedString("matchDetail.join.alert.countdown", bundle: .module, comment: ""), time)
         }
         public static var pay: String {
             NSLocalizedString("matchDetail.join.alert.pay", bundle: .module, comment: "")
         }
+    }
+
+    // MARK: - Payment Info (when the real charge happens)
+    public enum PaymentInfo {
+        private static func text(_ key: String) -> String {
+            NSLocalizedString(key, bundle: .module, comment: "")
+        }
+        public static var holdTitle: String { text("paymentInfo.holdTitle") }
+        public static var holdMessage: String { text("paymentInfo.holdMessage") }
+        public static func chargeTitle(_ hours: Int) -> String {
+            String(format: text("paymentInfo.chargeTitle"), hours)
+        }
+        public static func chargeMessage(_ hours: Int, _ date: String) -> String {
+            String(format: text("paymentInfo.chargeMessage"), hours, date)
+        }
+        public static func chargeMessageImmediate(_ hours: Int) -> String {
+            String(format: text("paymentInfo.chargeMessageImmediate"), hours)
+        }
+        public static var noRefundTitle: String { text("paymentInfo.noRefundTitle") }
+        public static func noRefundMessage(_ hours: Int) -> String {
+            String(format: text("paymentInfo.noRefundMessage"), hours)
+        }
+        public static var next: String { text("paymentInfo.next") }
+        public static var understood: String { text("paymentInfo.understood") }
+        public static var close: String { text("paymentInfo.close") }
+        public static var infoButton: String { text("paymentInfo.infoButton") }
     }
 
     // MARK: - Error Overlay

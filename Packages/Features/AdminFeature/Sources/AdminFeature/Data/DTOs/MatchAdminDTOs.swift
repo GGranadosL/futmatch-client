@@ -54,6 +54,8 @@ struct CreateMatchRequestDTO: Encodable {
     let playerLevel: String
     let teamAId: String?
     let teamBId: String?
+    /// Omitted (not `null`) when creating from scratch.
+    let templateId: String?
 
     static func from(_ params: CreateMatchParams) -> CreateMatchRequestDTO {
         CreateMatchRequestDTO(
@@ -64,14 +66,69 @@ struct CreateMatchRequestDTO: Encodable {
             maxPlayers: params.maxPlayers,
             minPlayersRequired: params.minPlayers,
             matchPriceInCents: Int64(params.priceInCents),
-            discountIds: [],
+            discountIds: params.discountIds,
             status: "SCHEDULED",
             genderType: params.gender.rawValue,
             playerLevel: params.playerLevel.rawValue,
             teamAId: params.teamAId,
-            teamBId: params.teamBId
+            teamBId: params.teamBId,
+            templateId: params.templateId
         )
     }
+}
+
+// MARK: - Match Templates
+
+/// `GET /match/admin/templates`
+struct MatchTemplateListResponseDTO: Decodable {
+    let data: [MatchTemplateDTO]
+}
+
+struct MatchTemplateDTO: Decodable {
+    let id: String
+    let fieldName: String
+    let settings: MatchTemplateSettingsDTO
+
+    func toDomain() -> MatchTemplate {
+        MatchTemplate(id: id, fieldName: fieldName, settings: settings.toDomain())
+    }
+}
+
+struct MatchTemplateSettingsDTO: Decodable {
+    let fieldId: String
+    let supervisorId: String?
+    let dateTime: Int64
+    let dateTimeEnd: Int64
+    let maxPlayers: Int
+    let minPlayersRequired: Int
+    let matchPriceInCents: Int64
+    let discountIds: [String]?
+    let genderType: String?
+    let playerLevel: String?
+    let teamAId: String?
+    let teamBId: String?
+
+    func toDomain() -> MatchTemplateSettings {
+        MatchTemplateSettings(
+            fieldId: fieldId,
+            supervisorId: supervisorId,
+            start: Date(timeIntervalSince1970: Double(dateTime) / 1000.0),
+            end: Date(timeIntervalSince1970: Double(dateTimeEnd) / 1000.0),
+            maxPlayers: maxPlayers,
+            minPlayersRequired: minPlayersRequired,
+            priceInCents: Int(matchPriceInCents),
+            discountIds: discountIds ?? [],
+            gender: genderFromBackend(genderType ?? "MIXED"),
+            playerLevel: playerLevel.flatMap(MatchPlayerLevel.init(rawValue:)) ?? .any,
+            teamAId: teamAId,
+            teamBId: teamBId
+        )
+    }
+}
+
+/// `DELETE /match/admin/templates/{templateId}` — `true` when a row was deleted.
+struct DeleteMatchTemplateResponseDTO: Decodable {
+    let data: Bool
 }
 
 struct CreateMatchResponseDTO: Decodable {
@@ -277,8 +334,22 @@ struct CompleteMatchRequestDTO: Encodable {
     }
     let goals: [GoalDTO]
     let externalGoals: [ExternalGoalDTO]
-    let bestPlayerId: String
+    /// `nil` only when the server allowed closing without MVP; encoded as an
+    /// explicit `null` so the backend sees the field.
+    let bestPlayerId: String?
     let absentPlayerIds: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case goals, externalGoals, bestPlayerId, absentPlayerIds
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(goals, forKey: .goals)
+        try container.encode(externalGoals, forKey: .externalGoals)
+        try container.encode(bestPlayerId, forKey: .bestPlayerId)
+        try container.encode(absentPlayerIds, forKey: .absentPlayerIds)
+    }
 }
 
 struct CompleteMatchResponseDTO: Decodable {
@@ -308,6 +379,36 @@ struct AdminMatchDetailResponseDTO: Decodable {
 
 struct AdminMatchDetailItemDTO: Decodable {
     let teams: AdminMatchTeamsDTO
+    /// Absent on older backends → `[]`.
+    let whatsappGuests: [WhatsAppGuestDTO]
+    /// Absent on older backends → `false`.
+    let canCompleteWithoutMvp: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case teams, whatsappGuests, canCompleteWithoutMvp
+    }
+
+    init(teams: AdminMatchTeamsDTO, whatsappGuests: [WhatsAppGuestDTO] = [], canCompleteWithoutMvp: Bool = false) {
+        self.teams = teams
+        self.whatsappGuests = whatsappGuests
+        self.canCompleteWithoutMvp = canCompleteWithoutMvp
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        teams = try container.decode(AdminMatchTeamsDTO.self, forKey: .teams)
+        whatsappGuests = try container.decodeIfPresent([WhatsAppGuestDTO].self, forKey: .whatsappGuests) ?? []
+        canCompleteWithoutMvp = try container.decodeIfPresent(Bool.self, forKey: .canCompleteWithoutMvp) ?? false
+    }
+
+    func toDomain() -> AdminMatchDetailSnapshot {
+        AdminMatchDetailSnapshot(
+            teamA: teams.teamA.players.map { $0.toAdminMatchPlayer() },
+            teamB: teams.teamB.players.map { $0.toAdminMatchPlayer() },
+            whatsappGuests: whatsappGuests.compactMap { $0.toDomain() },
+            canCompleteWithoutMvp: canCompleteWithoutMvp
+        )
+    }
 }
 
 struct AdminMatchTeamsDTO: Decodable {
@@ -317,6 +418,46 @@ struct AdminMatchTeamsDTO: Decodable {
 
 struct AdminMatchTeamDTO: Decodable {
     let players: [AdminMatchPlayerDTO]
+    /// Absent on older backends → `0`.
+    let whatsappGuestCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case players, whatsappGuestCount
+    }
+
+    init(players: [AdminMatchPlayerDTO], whatsappGuestCount: Int = 0) {
+        self.players = players
+        self.whatsappGuestCount = whatsappGuestCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        players = try container.decodeIfPresent([AdminMatchPlayerDTO].self, forKey: .players) ?? []
+        whatsappGuestCount = try container.decodeIfPresent(Int.self, forKey: .whatsappGuestCount) ?? 0
+    }
+}
+
+struct WhatsAppGuestDTO: Decodable {
+    let id: String
+    let name: String?
+    let team: String
+
+    func toDomain() -> WhatsAppGuest? {
+        let normalizedTeam = team.uppercased()
+        guard !id.isEmpty, normalizedTeam == "A" || normalizedTeam == "B" else { return nil }
+        return WhatsAppGuest(id: id, name: name ?? "", team: normalizedTeam)
+    }
+}
+
+// MARK: - WhatsApp guests (POST /match/admin/{matchId}/whatsapp-guests)
+
+struct AddWhatsAppGuestRequestDTO: Encodable {
+    let name: String
+    let team: String
+}
+
+struct WhatsAppGuestChangeResponseDTO: Decodable {
+    let data: Bool?
 }
 
 struct AdminMatchPlayerDTO: Decodable {

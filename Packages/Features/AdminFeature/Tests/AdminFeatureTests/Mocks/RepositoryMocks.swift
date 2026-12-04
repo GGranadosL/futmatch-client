@@ -147,10 +147,10 @@ final class MockAdminMatchRepository: AdminMatchRepositoryProtocol {
     var completeMatchResult: Result<Void, Error> = .success(())
     func completeMatch(params: CompleteMatchParams) async throws { try completeMatchResult.get() }
 
-    var fetchMatchPlayersResult: Result<(teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]), Error> = .success(([], []))
+    var fetchMatchPlayersResult: Result<AdminMatchDetailSnapshot, Error> = .success(AdminMatchDetailSnapshot())
     private(set) var fetchMatchPlayersCallCount = 0
     private(set) var lastFetchMatchPlayersId: String?
-    func fetchMatchPlayers(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]) {
+    func fetchMatchDetail(matchId: String) async throws -> AdminMatchDetailSnapshot {
         fetchMatchPlayersCallCount += 1
         lastFetchMatchPlayersId = matchId
         return try fetchMatchPlayersResult.get()
@@ -160,15 +160,43 @@ final class MockAdminMatchRepository: AdminMatchRepositoryProtocol {
     func rebalanceTeams(matchId: String, assignments: [(userId: String, team: String)]) async throws {
         try rebalanceTeamsResult.get()
     }
+
+    var addWhatsAppGuestResult: Result<Void, Error> = .success(())
+    private(set) var addedGuests: [(matchId: String, name: String, team: String)] = []
+    func addWhatsAppGuest(matchId: String, name: String, team: String) async throws {
+        addedGuests.append((matchId, name, team))
+        try addWhatsAppGuestResult.get()
+    }
+
+    var removeWhatsAppGuestResult: Result<Void, Error> = .success(())
+    private(set) var removedGuestIds: [String] = []
+    func removeWhatsAppGuest(matchId: String, guestId: String) async throws {
+        removedGuestIds.append(guestId)
+        try removeWhatsAppGuestResult.get()
+    }
+
+    var fetchMatchTemplatesResult: Result<[MatchTemplate], Error> = .success([])
+    private(set) var fetchMatchTemplatesCallCount = 0
+    func fetchMatchTemplates() async throws -> [MatchTemplate] {
+        fetchMatchTemplatesCallCount += 1
+        return try fetchMatchTemplatesResult.get()
+    }
+
+    var deleteMatchTemplateResult: Result<Bool, Error> = .success(true)
+    private(set) var deletedTemplateIds: [String] = []
+    func deleteMatchTemplate(templateId: String) async throws -> Bool {
+        deletedTemplateIds.append(templateId)
+        return try deleteMatchTemplateResult.get()
+    }
 }
 
 // MARK: - MockFetchAdminMatchPlayersUseCase
 
 final class MockFetchAdminMatchPlayersUseCase: FetchAdminMatchPlayersUseCaseProtocol {
-    var result: Result<(teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]), Error> = .success(([], []))
+    var result: Result<AdminMatchDetailSnapshot, Error> = .success(AdminMatchDetailSnapshot())
     private(set) var callCount = 0
     private(set) var lastMatchId: String?
-    func execute(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]) {
+    func execute(matchId: String) async throws -> AdminMatchDetailSnapshot {
         callCount += 1
         lastMatchId = matchId
         return try result.get()
@@ -227,5 +255,34 @@ final class MockAdminDashboardRepository: AdminDashboardRepositoryProtocol {
     func fetchDashboard() async throws -> AdminDashboard {
         fetchDashboardCallCount += 1
         return try fetchDashboardResult.get()
+    }
+}
+
+// MARK: - WhatsApp guest mocks
+
+final class MockAddWhatsAppGuestUseCase: AddWhatsAppGuestUseCaseProtocol {
+    var result: Result<Void, Error> = .success(())
+    private(set) var calls: [(matchId: String, name: String, team: String)] = []
+    func execute(matchId: String, name: String, team: String) async throws {
+        calls.append((matchId, name, team))
+        try result.get()
+    }
+}
+
+final class MockRemoveWhatsAppGuestUseCase: RemoveWhatsAppGuestUseCaseProtocol {
+    var result: Result<Void, Error> = .success(())
+    private(set) var removedIds: [String] = []
+    func execute(matchId: String, guestId: String) async throws {
+        removedIds.append(guestId)
+        try result.get()
+    }
+}
+
+final class MockCompleteMatchUseCase: CompleteMatchUseCaseProtocol {
+    var result: Result<Void, Error> = .success(())
+    private(set) var lastParams: CompleteMatchParams?
+    func execute(params: CompleteMatchParams) async throws {
+        lastParams = params
+        try result.get()
     }
 }

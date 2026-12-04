@@ -56,6 +56,46 @@ struct AdminMatchPlayersSnapshot {
     let teamBPlayers: [AdminMatchPlayer]
     /// Maps playerId → reservation expiry date (only for RESERVED players).
     let reservationsByPlayerId: [String: Date]
+    /// WhatsApp guests from the `whatsappGuests` array. `nil` when the document
+    /// predates the field (keep what was shown); `[]` means confirmed empty.
+    let whatsappGuests: [WhatsAppGuest]?
+
+    init(
+        teamAPlayers: [AdminMatchPlayer],
+        teamBPlayers: [AdminMatchPlayer],
+        reservationsByPlayerId: [String: Date],
+        whatsappGuests: [WhatsAppGuest]? = nil
+    ) {
+        self.teamAPlayers = teamAPlayers
+        self.teamBPlayers = teamBPlayers
+        self.reservationsByPlayerId = reservationsByPlayerId
+        self.whatsappGuests = whatsappGuests
+    }
+}
+
+// MARK: - REST detail snapshot
+
+/// Lineup and closing flags from the authenticated `GET /match/{matchId}`.
+/// Used for finished matches (no Firestore) and by supervision.
+struct AdminMatchDetailSnapshot: Equatable {
+    let teamA: [AdminMatchPlayer]
+    let teamB: [AdminMatchPlayer]
+    let whatsappGuests: [WhatsAppGuest]
+    /// Server authorization to close with `bestPlayerId: null` (guests only,
+    /// zero active app players, `PENDING_RESULT`).
+    let canCompleteWithoutMvp: Bool
+
+    init(
+        teamA: [AdminMatchPlayer] = [],
+        teamB: [AdminMatchPlayer] = [],
+        whatsappGuests: [WhatsAppGuest] = [],
+        canCompleteWithoutMvp: Bool = false
+    ) {
+        self.teamA = teamA
+        self.teamB = teamB
+        self.whatsappGuests = whatsappGuests
+        self.canCompleteWithoutMvp = canCompleteWithoutMvp
+    }
 }
 
 // MARK: - Transferable

@@ -591,6 +591,9 @@ enum L10n {
         static var completedSuccess: String {
             NSLocalizedString("matchSupervision.completedSuccess", bundle: .module, comment: "")
         }
+        static var whatsappNoMvp: String {
+            NSLocalizedString("matchSupervision.whatsappNoMvp", bundle: .module, comment: "")
+        }
         static var playersLoadError: String {
             NSLocalizedString("matchSupervision.playersLoadError", bundle: .module, comment: "")
         }
@@ -673,6 +676,46 @@ enum L10n {
         }
         static var playersLoadError: String {
             NSLocalizedString("adminMatchDetail.playersLoadError", bundle: .module, comment: "")
+        }
+        static var addGuestTitle: String {
+            NSLocalizedString("adminMatchDetail.addGuestTitle", bundle: .module, comment: "")
+        }
+        static func addGuestToTeam(_ team: String) -> String {
+            String(format: NSLocalizedString("adminMatchDetail.addGuestToTeam", bundle: .module, comment: ""), team)
+        }
+        static var guestNameLabel: String {
+            NSLocalizedString("adminMatchDetail.guestNameLabel", bundle: .module, comment: "")
+        }
+        /// Stored as the guest's name when the field is left blank.
+        static var guestDefaultName: String {
+            NSLocalizedString("adminMatchDetail.guestDefaultName", bundle: .module, comment: "")
+        }
+        static func guestNameHint(_ defaultName: String) -> String {
+            String(format: NSLocalizedString("adminMatchDetail.guestNameHint", bundle: .module, comment: ""), defaultName)
+        }
+        static var reserveGuest: String {
+            NSLocalizedString("adminMatchDetail.reserveGuest", bundle: .module, comment: "")
+        }
+        static func removeGuest(_ name: String) -> String {
+            String(format: NSLocalizedString("adminMatchDetail.removeGuest", bundle: .module, comment: ""), name)
+        }
+        static var guestSlotTaken: String {
+            NSLocalizedString("adminMatchDetail.guestSlotTaken", bundle: .module, comment: "")
+        }
+        static var guestError: String {
+            NSLocalizedString("adminMatchDetail.guestError", bundle: .module, comment: "")
+        }
+        static var guestAdded: String {
+            NSLocalizedString("adminMatchDetail.guestAdded", bundle: .module, comment: "")
+        }
+        static var guestRemoved: String {
+            NSLocalizedString("adminMatchDetail.guestRemoved", bundle: .module, comment: "")
+        }
+        static var whatsappGuest: String {
+            NSLocalizedString("adminMatchDetail.whatsappGuest", bundle: .module, comment: "")
+        }
+        static var guestShortName: String {
+            NSLocalizedString("adminMatchDetail.guestShortName", bundle: .module, comment: "")
         }
         static var rebalanceError: String {
             NSLocalizedString("adminMatchDetail.rebalanceError", bundle: .module, comment: "")

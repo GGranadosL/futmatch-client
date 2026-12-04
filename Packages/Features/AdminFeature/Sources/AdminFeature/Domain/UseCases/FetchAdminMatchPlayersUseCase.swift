@@ -1,7 +1,7 @@
 import Foundation
 
 protocol FetchAdminMatchPlayersUseCaseProtocol {
-    func execute(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer])
+    func execute(matchId: String) async throws -> AdminMatchDetailSnapshot
 }
 
 struct FetchAdminMatchPlayersUseCase: FetchAdminMatchPlayersUseCaseProtocol {
@@ -11,7 +11,7 @@ struct FetchAdminMatchPlayersUseCase: FetchAdminMatchPlayersUseCaseProtocol {
         self.repository = repository
     }
 
-    func execute(matchId: String) async throws -> (teamA: [AdminMatchPlayer], teamB: [AdminMatchPlayer]) {
-        try await repository.fetchMatchPlayers(matchId: matchId)
+    func execute(matchId: String) async throws -> AdminMatchDetailSnapshot {
+        try await repository.fetchMatchDetail(matchId: matchId)
     }
 }

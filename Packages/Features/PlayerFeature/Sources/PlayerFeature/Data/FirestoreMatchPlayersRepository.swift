@@ -15,12 +15,14 @@ final class FirestoreMatchPlayersRepository: MatchPlayersListenerProtocol {
                         return
                     }
 
-                    guard let data = snapshot?.data(),
-                          let rawPlayers = data["players"] as? [[String: Any]] else {
-                        return
-                    }
+                    guard let data = snapshot?.data() else { return }
+                    let rawPlayers = data["players"] as? [[String: Any]]
+                    let rawGuests = data["whatsappGuests"] as? [[String: Any]]
+                    // A match full of WhatsApp guests may have no `players` key;
+                    // only skip documents that carry neither array.
+                    guard rawPlayers != nil || rawGuests != nil else { return }
 
-                    let players = rawPlayers.compactMap { MatchPlayerFirestoreDTO(dict: $0) }
+                    let players = (rawPlayers ?? []).compactMap { MatchPlayerFirestoreDTO(dict: $0) }
                     let teamA = players
                         .filter { $0.team.uppercased() == "A" }
                         .map { $0.toMatchPlayer() }
@@ -35,7 +37,12 @@ final class FirestoreMatchPlayersRepository: MatchPlayersListenerProtocol {
                         }
                     }
 
-                    continuation.yield(MatchPlayersSnapshot(teamAPlayers: teamA, teamBPlayers: teamB, reservationsByPlayerId: reservations))
+                    continuation.yield(MatchPlayersSnapshot(
+                        teamAPlayers: teamA,
+                        teamBPlayers: teamB,
+                        reservationsByPlayerId: reservations,
+                        whatsappGuests: rawGuests.map { MatchWhatsAppGuest.parse($0) }
+                    ))
                 }
 
             continuation.onTermination = { _ in

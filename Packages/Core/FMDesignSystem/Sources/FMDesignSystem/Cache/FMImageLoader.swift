@@ -66,7 +66,8 @@ public actor FMImageLoader {
             data = nil
         }
 
-        guard let data, let image = UIImage(data: data) else { return nil }
+        // Decoded here, off the main thread (this actor's executor).
+        guard let data, let image = FMImageCache.decodedImage(from: data) else { return nil }
         FMImageCache.shared.store(data: data, image: image, for: urlString)
         return image
     }

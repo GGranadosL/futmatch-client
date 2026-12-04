@@ -42,8 +42,9 @@ struct AdminMatchesListView: View {
         }
         .task { await viewModel.load() }
         .navigationDestination(isPresented: $showNewMatch) {
-            NewMatchView(
-                viewModel: factory.makeNewMatchViewModel(context: context),
+            MatchTemplatesView(
+                viewModel: factory.makeMatchTemplatesViewModel(),
+                factory: factory,
                 onCreated: {
                     showNewMatch = false
                     Task { await viewModel.load() }

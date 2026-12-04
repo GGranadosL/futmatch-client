@@ -76,6 +76,10 @@ final class MatchSupervisionViewModel: ObservableObject {
     @Published var completeError: String? = nil
     @Published private(set) var completeSucceeded = false
 
+    /// Server authorization (from `GET /match/{id}`) to close with
+    /// `bestPlayerId: null`: a WhatsApp-guests-only match with zero active app players.
+    @Published private(set) var canCompleteWithoutMvp = false
+
     // Fixed local players — always visible, never depend on Firestore.
     // IDs are stable so goal counts persist across sessions.
     static let externalAId = "external_team_A"
@@ -86,17 +90,20 @@ final class MatchSupervisionViewModel: ObservableObject {
 
     private let subscribeUseCase: SubscribeAdminMatchPlayersUseCaseProtocol
     private let completeUseCase: CompleteMatchUseCaseProtocol
+    private let fetchDetailUseCase: FetchAdminMatchPlayersUseCaseProtocol
     private var storage: MatchGoalsStorage
     private var endCheckTimer: Timer? = nil
 
     init(
         match: AdminMatch,
         subscribeUseCase: SubscribeAdminMatchPlayersUseCaseProtocol,
-        completeUseCase: CompleteMatchUseCaseProtocol
+        completeUseCase: CompleteMatchUseCaseProtocol,
+        fetchDetailUseCase: FetchAdminMatchPlayersUseCaseProtocol
     ) {
         self.match = match
         self.subscribeUseCase = subscribeUseCase
         self.completeUseCase = completeUseCase
+        self.fetchDetailUseCase = fetchDetailUseCase
         self.storage = MatchGoalsStorage(matchId: match.id)
         self.goals = storage.goals
         self.bestPlayerId = storage.bestPlayerId
@@ -175,10 +182,28 @@ final class MatchSupervisionViewModel: ObservableObject {
 
     func clearCompleteError() { completeError = nil }
 
-    /// True when all preconditions are met to submit: match ended + best player selected.
-    var canFinalize: Bool { isMatchEnded && bestPlayerId != nil && !isCompleting }
+    /// True when all preconditions are met to submit: match ended + best player
+    /// selected (unless the server allows closing without MVP).
+    var canFinalize: Bool {
+        isMatchEnded && !isCompleting && (canCompleteWithoutMvp || bestPlayerId != nil)
+    }
 
     // MARK: - Async Tasks
+
+    /// Reads `canCompleteWithoutMvp` from the match detail. A failure keeps the
+    /// default (MVP required), which the backend enforces anyway.
+    func loadClosingRules() async {
+        do {
+            let detail = try await fetchDetailUseCase.execute(matchId: match.id)
+            canCompleteWithoutMvp = detail.canCompleteWithoutMvp
+            // A draft MVP saved before the server allowed closing without one is stale.
+            if detail.canCompleteWithoutMvp, bestPlayerId != nil {
+                setBestPlayer(nil)
+            }
+        } catch {
+            // Keep the default; finalize still requires an MVP.
+        }
+    }
 
     func subscribeToPlayers() async {
         do {
@@ -211,9 +236,15 @@ final class MatchSupervisionViewModel: ObservableObject {
     }
 
     func finalizeMatch() async {
-        guard let mvpId = bestPlayerId, !mvpId.isEmpty else {
-            completeError = L10n.MatchSupervision.bestPlayerRequired
-            return
+        let mvpId: String?
+        if canCompleteWithoutMvp {
+            mvpId = nil
+        } else {
+            guard let selected = bestPlayerId, !selected.isEmpty else {
+                completeError = L10n.MatchSupervision.bestPlayerRequired
+                return
+            }
+            mvpId = selected
         }
         isCompleting = true
         completeError = nil
@@ -229,9 +260,13 @@ final class MatchSupervisionViewModel: ObservableObject {
             let externalAGoals = goals[Self.externalAId] ?? 0
             let externalBGoals = goals[Self.externalBId] ?? 0
 
-            var externalGoals: [CompleteMatchParams.ExternalTeamGoals] = []
-            if externalAGoals > 0 { externalGoals.append(.init(team: "A", goals: externalAGoals)) }
-            if externalBGoals > 0 { externalGoals.append(.init(team: "B", goals: externalBGoals)) }
+            // Both entries are always sent, even at 0: the backend needs at least
+            // one entry in `goals` or `externalGoals` (a guests-only 0–0 has no
+            // app players to report). WhatsApp guests' goals count here.
+            let externalGoals: [CompleteMatchParams.ExternalTeamGoals] = [
+                .init(team: "A", goals: externalAGoals),
+                .init(team: "B", goals: externalBGoals)
+            ]
 
             // Only send absent IDs for players still present in the lineup.
             let registeredIds = Set(allPlayers.filter { !$0.isExternal }.map { $0.playerId })

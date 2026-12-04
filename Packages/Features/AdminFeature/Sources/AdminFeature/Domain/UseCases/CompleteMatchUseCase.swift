@@ -12,7 +12,8 @@ struct CompleteMatchParams {
         let goals: Int
     }
     let matchId: String
-    let bestPlayerId: String
+    /// `nil` only when the server reported `canCompleteWithoutMvp`.
+    let bestPlayerId: String?
     let playerGoals: [PlayerGoal]
     let externalGoals: [ExternalTeamGoals]
     /// Enrolled active players who did not attend. Recorded as NO_SHOW by the backend;

@@ -33,6 +33,18 @@ public final class NewMatchViewModel: ObservableObject {
     @Published public var errorMessage: String?
     @Published public private(set) var createdMatch: AdminMatch?
 
+    // MARK: - Template
+
+    /// Saved configuration being reviewed, or `nil` when creating from scratch.
+    /// Its id travels with the publish request so the server refreshes it.
+    public let template: MatchTemplate?
+
+    public var isReviewingTemplate: Bool { template != nil }
+
+    /// Price the pricing step should try first: the template's saved price,
+    /// re-evaluated against the current pricing rules before publishing.
+    public var preferredPriceInCents: Int? { template?.settings.priceInCents }
+
     // MARK: - Dependencies
 
     private let createMatchUseCase: CreateMatchUseCaseProtocol
@@ -43,6 +55,9 @@ public final class NewMatchViewModel: ObservableObject {
     public let fetchCustomPricingUseCase: FetchCustomPricingUseCaseProtocol
 
     init(
+        template: MatchTemplate? = nil,
+        now: Date = Date(),
+        calendar: Calendar = .current,
         createMatchUseCase: CreateMatchUseCaseProtocol,
         fetchFieldIdNamesUseCase: FetchFieldIdNamesUseCaseProtocol,
         fetchOrganizersUseCase: FetchOrganizersUseCaseProtocol,
@@ -56,6 +71,21 @@ public final class NewMatchViewModel: ObservableObject {
         self.fetchTeamCatalogUseCase = fetchTeamCatalogUseCase
         self.fetchPricingEstimateUseCase = fetchPricingEstimateUseCase
         self.fetchCustomPricingUseCase = fetchCustomPricingUseCase
+        self.template = template
+        if let settings = template?.settings {
+            applyFormValues(from: settings, now: now, calendar: calendar)
+        }
+    }
+
+    /// Fills everything that doesn't depend on a catalog. Catalog selections
+    /// (field, organizer, teams) are matched by id once each catalog loads.
+    private func applyFormValues(from settings: MatchTemplateSettings, now: Date, calendar: Calendar) {
+        date = MatchTemplateSchedule.nextOccurrence(of: settings.start, now: now, calendar: calendar)
+        startTime = settings.start
+        endTime = settings.end
+        maxPlayersText = String(settings.maxPlayers)
+        selectedGender = settings.gender
+        selectedLevel = settings.playerLevel
     }
 
     // MARK: - Load Fields & Organizers
@@ -63,12 +93,19 @@ public final class NewMatchViewModel: ObservableObject {
     public func loadFields() async {
         isLoadingFields = true
         availableFields = (try? await fetchFieldIdNamesUseCase.execute()) ?? []
+        if selectedField == nil, let fieldId = template?.settings.fieldId {
+            // A field that's no longer listed stays unselected so the admin picks another.
+            selectedField = availableFields.first { $0.id == fieldId }
+        }
         isLoadingFields = false
     }
 
     public func loadOrganizers() async {
         isLoadingOrganizers = true
         availableOrganizers = (try? await fetchOrganizersUseCase.execute()) ?? []
+        if selectedOrganizer == nil, let supervisorId = template?.settings.supervisorId {
+            selectedOrganizer = availableOrganizers.first { $0.id == supervisorId }
+        }
         isLoadingOrganizers = false
     }
 
@@ -87,6 +124,14 @@ public final class NewMatchViewModel: ObservableObject {
             availableTeams = teams
             selectedTeamA = teams.first { $0.id == selectedTeamA?.id } ?? selectedTeamA
             selectedTeamB = teams.first { $0.id == selectedTeamB?.id } ?? selectedTeamB
+            if let settings = template?.settings {
+                if selectedTeamA == nil, let id = settings.teamAId {
+                    selectedTeamA = teams.first { $0.id == id }
+                }
+                if selectedTeamB == nil, let id = settings.teamBId, id != selectedTeamA?.id {
+                    selectedTeamB = teams.first { $0.id == id }
+                }
+            }
         } catch {
             teamsErrorMessage = error.localizedDescription
         }
@@ -138,6 +183,23 @@ public final class NewMatchViewModel: ObservableObject {
             && dateError == nil
     }
 
+    // MARK: - Minimum players
+
+    /// Keeps the template's saved minimum when field, capacity and price are
+    /// unchanged and it still meets the option's minimum to start; otherwise
+    /// the pricing option's minimum applies.
+    public func minimumPlayers(for option: PricingOption) -> Int {
+        guard
+            let settings = template?.settings,
+            selectedField?.id == settings.fieldId,
+            maxPlayers == settings.maxPlayers,
+            option.pricePerPlayerInCents == settings.priceInCents,
+            settings.minPlayersRequired >= option.minimumPlayersToStart,
+            settings.minPlayersRequired <= settings.maxPlayers
+        else { return option.minimumPlayersToStart }
+        return settings.minPlayersRequired
+    }
+
     // MARK: - Save
 
     public func save() async {
@@ -160,13 +222,15 @@ public final class NewMatchViewModel: ObservableObject {
             date: date,
             startTime: startTime,
             endTime: endTime,
-            minPlayers: option.minimumPlayersToStart,
+            minPlayers: minimumPlayers(for: option),
             maxPlayers: maxPlayers,
             priceInCents: option.pricePerPlayerInCents,
             gender: gender,
             playerLevel: level,
             teamAId: selectedTeamA?.id,
-            teamBId: selectedTeamB?.id
+            teamBId: selectedTeamB?.id,
+            templateId: template?.id,
+            discountIds: template?.settings.discountIds ?? []
         )
 
         isSaving = true

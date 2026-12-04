@@ -79,8 +79,9 @@ public struct AdminPanelView: View {
             .modifier(HideTabBarModifier())
         }
         .navigationDestination(isPresented: $showNewMatch) {
-            NewMatchView(
-                viewModel: factory.makeNewMatchViewModel(context: context),
+            MatchTemplatesView(
+                viewModel: factory.makeMatchTemplatesViewModel(),
+                factory: factory,
                 onCreated: {
                     Task {
                         await viewModel.load()

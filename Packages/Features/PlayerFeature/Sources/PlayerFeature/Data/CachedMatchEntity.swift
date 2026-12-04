@@ -33,6 +33,10 @@ class CachedMatchEntity: NSManagedObject {
     @NSManaged var teamAColor: String?
     @NSManaged var teamBName: String?
     @NSManaged var teamBColor: String?
+    /// WhatsApp guests per team (model 5). Cards only need the count: guests
+    /// render as default avatars after the app players.
+    @NSManaged var teamAWhatsappGuestCount: Int32
+    @NSManaged var teamBWhatsappGuestCount: Int32
     @NSManaged var cachedAt: Date
 
     class func fetchRequest() -> NSFetchRequest<CachedMatchEntity> {

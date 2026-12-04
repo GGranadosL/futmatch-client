@@ -63,13 +63,33 @@ struct MatchSupervisionView: View {
             }
         }
         .task { await viewModel.subscribeToPlayers() }
+        .task { await viewModel.loadClosingRules() }
         .onAppear { viewModel.startEndTimeMonitoring() }
         .onDisappear { viewModel.stopEndTimeMonitoring() }
     }
 
     // MARK: - Best Player Picker
 
+    @ViewBuilder
     private var bestPlayerSection: some View {
+        if viewModel.canCompleteWithoutMvp {
+            HStack(spacing: 10) {
+                Image(systemName: "info.circle")
+                    .foregroundColor(FMColors.onSurfaceVariant)
+                Text(L10n.MatchSupervision.whatsappNoMvp)
+                    .font(FMTypography.bodySmall)
+                    .foregroundColor(FMColors.onSurface)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 12).fill(FMColors.surfaceContainerHigh))
+        } else {
+            bestPlayerPicker
+        }
+    }
+
+    private var bestPlayerPicker: some View {
         let options = viewModel.allPlayers.map {
             FMSimpleOption(id: $0.playerId, displayName: $0.name)
         }
