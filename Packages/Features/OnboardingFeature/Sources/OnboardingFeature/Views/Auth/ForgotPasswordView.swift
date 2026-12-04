@@ -1,5 +1,4 @@
 import SwiftUI
-import Lottie
 import FMDesignSystem
 
 /// Forgot Password Flow Container View
@@ -249,20 +248,12 @@ struct ForgotPasswordNewPasswordView: View {
 struct ForgotPasswordSuccessView: View {
     @ObservedObject var coordinator: ForgotPasswordCoordinatorViewModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var animationName: String {
-        colorScheme == .dark ? "success_dark" : "success"
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
 
-            LottieView(animation: .named(animationName, bundle: .module))
-                .playing(loopMode: .playOnce)
-                .resizable()
-                .frame(width: 220, height: 220)
+            FMSuccessAnimation(size: 220)
                 .padding(.bottom, 16)
             
             Text(L10n.ForgotPassword.successCompleteTitle)
