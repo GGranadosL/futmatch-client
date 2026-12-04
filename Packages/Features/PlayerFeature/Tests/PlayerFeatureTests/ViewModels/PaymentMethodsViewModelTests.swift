@@ -50,6 +50,35 @@ final class PaymentMethodsViewModelTests: XCTestCase {
         XCTAssertNil(sut.presentationRequest)
     }
 
+    /// Deterministic version of the race above: the first request was posted but
+    /// the presenter has not shown the sheet yet (no presentationStarted()).
+    func test_open_afterRequestBeforeSheetAppears_isIgnored() async {
+        let service = MockPaymentService()
+        let sut = makeSUT(service: service)
+        await sut.open()
+        let firstRequest = sut.presentationRequest
+
+        await sut.open()
+
+        XCTAssertTrue(sut.isPresenting)
+        XCTAssertEqual(sut.presentationRequest, firstRequest)
+        XCTAssertEqual(service.fetchCustomerSessionCallCount, 1)
+    }
+
+    func test_presentationFailed_allowsOpeningAgain() async {
+        let service = MockPaymentService()
+        let sut = makeSUT(service: service)
+        await sut.open()
+        let firstRequest = sut.presentationRequest
+        sut.presentationFailed()
+        sut.clearError()
+
+        await sut.open()
+
+        XCTAssertNotEqual(sut.presentationRequest, firstRequest)
+        XCTAssertEqual(service.fetchCustomerSessionCallCount, 1)
+    }
+
     func test_open_whileSheetIsPresented_isIgnored() async {
         let service = MockPaymentService()
         let sut = makeSUT(service: service)
@@ -70,10 +99,11 @@ final class PaymentMethodsViewModelTests: XCTestCase {
         let firstRequest = sut.presentationRequest
         sut.presentationStarted()
         sut.handleCustomerSheetResult(.canceled(nil))
+        XCTAssertFalse(sut.isPresenting)
 
         await sut.open()
 
-        XCTAssertFalse(sut.isPresenting)
+        XCTAssertTrue(sut.isPresenting)
         XCTAssertNotEqual(sut.presentationRequest, firstRequest)
         XCTAssertEqual(service.fetchCustomerSessionCallCount, 1)
     }

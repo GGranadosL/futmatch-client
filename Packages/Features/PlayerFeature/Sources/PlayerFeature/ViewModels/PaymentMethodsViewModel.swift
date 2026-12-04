@@ -9,7 +9,10 @@ final class PaymentMethodsViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var error: String?
     @Published private(set) var customerSheet: CustomerSheet?
-    /// True from the moment Stripe's sheet is asked to present until it reports a result.
+    /// True from the moment a presentation is requested until Stripe reports a result
+    /// or the presentation fails. Set at request time, not when the sheet appears:
+    /// the presenter can take a while to show it (it waits for alerts to finish
+    /// dismissing), and a tap in that gap must not request a second presentation.
     @Published private(set) var isPresenting = false
     /// A new value asks the view to present `customerSheet`. One value = one presentation.
     @Published private(set) var presentationRequest: UUID?
@@ -29,7 +32,12 @@ final class PaymentMethodsViewModel: ObservableObject {
         if customerSheet == nil {
             await loadCustomerSheet()
         }
-        guard customerSheet != nil, error == nil else { return }
+        // Re-check after the await: another open() may have requested meanwhile.
+        guard customerSheet != nil, error == nil, !isPresenting else { return }
+        // The presenter answers every request with presentationFailed() or with
+        // presentationStarted() then handleCustomerSheetResult(_:), and both
+        // paths clear this, so it cannot stay stuck.
+        isPresenting = true
         presentationRequest = UUID()
     }
 
